@@ -1,10 +1,10 @@
 // Smoke test: builds a development snapshot of the game (keeps the window.__hs dev hook), serves it on a free
-// port and plays it in headless Chrome (software WebGL). It fails on any page error and on broken core
+// port and plays it in headless Chrome. It fails on any page error and on broken core
 // mechanics: hunt start, combat (attack turns, telegraphs, perfect dodge, counter), target lock, camera
 // collision, creature pathing, the guide to the objective, the valley map and the touch layout.
 // Run it with `npm test`.
 // CHROME_PATH picks the browser; otherwise the usual Chrome / Chromium / Edge install paths are tried.
-// Everything waits on game state, not wall time: software rendering runs at a few frames per second.
+// Everything waits on game state, not wall time: drawn by the processor, the game runs at a few frames per second.
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,6 +16,9 @@ import puppeteer from 'puppeteer-core';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-smoke-'));
 const WAIT = { timeout: 120000, polling: 'raf' };
+// On Windows the pages are drawn by the video card, some ten times faster; elsewhere, or with SOFTWARE=1, by the processor.
+const DRAW = process.platform === 'win32' && !process.env.SOFTWARE
+  ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 let failed = 0;
 const check = (name, ok, info = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${info === '' ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info))}`);
@@ -329,7 +332,7 @@ async function desktop(browser, url, errors) {
     if (player.art || blade.fury > 0) return false; // the bar empties as the Arte starts; it lands before it ends
     const L = enemies.list.filter((e) => !e.dying);
     return { fury: blade.fury, hurt: L.filter((e) => e.hp < e.maxHp).length, burning: L.filter((e) => e.fire > 0).length, n: L.length };
-  }, { ...WAIT, timeout: 30000 }).then((h) => h.jsonValue(), () => ({ timeout: true }));
+  }, { ...WAIT, timeout: 60000 }).then((h) => h.jsonValue(), () => ({ timeout: true }));
   check('runes: V unleashes the Arte with a full bar, hitting every creature around', art.fury === 0 && art.n === 4 && art.hurt === 4 && art.burning === 4, art);
   await page.evaluate(() => __hs.enemies.reset());
 
@@ -389,18 +392,18 @@ async function desktop(browser, url, errors) {
   });
   await frames(page, 3);
   await page.keyboard.press('KeyE');
-  const shopOpen = await page.waitForFunction(() => __hs.state() === 'shop', { ...WAIT, timeout: 20000 }).then(() => true, () => false);
+  const shopOpen = await page.waitForFunction(() => __hs.state() === 'shop', { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await page.keyboard.press('Digit1');
   await frames(page, 3);
   const bought = await page.evaluate(() => ({ purse: __hs.campaign.save.purse, herb: __hs.inv.slots.includes('herbG') }));
   await page.keyboard.press('Escape');
-  const shopClosed = await page.waitForFunction(() => __hs.state() !== 'shop', { ...WAIT, timeout: 20000 }).then(() => true, () => false);
+  const shopClosed = await page.waitForFunction(() => __hs.state() !== 'shop', { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('merchant: shop opens, sells for souls, closes', shopOpen && bought.purse === 12 && bought.herb && shopClosed, { shopOpen, ...bought, shopClosed });
 
   // the drawn pointer: with the mouse locked (simulated: headless Chrome has no pointer lock) the level-up shows it,
   // mouse deltas move it, the card under it lights up and a left click picks that card
   await page.evaluate(() => { __hs.input.locked = true; __hs.campaign.save.picks = 1; });
-  const lvlOpen = await page.waitForFunction(() => __hs.state() === 'levelup', { ...WAIT, timeout: 20000 }).then(() => true, () => false);
+  const lvlOpen = await page.waitForFunction(() => __hs.state() === 'levelup', { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await frames(page, 2);
   const pointer = await page.evaluate(async () => {
     const { ptr, campaign } = __hs;
@@ -423,9 +426,9 @@ async function desktop(browser, url, errors) {
   // target lock on R, released on R
   await crowd(page, 'ghoul', 3, 6);
   await page.keyboard.press('KeyR');
-  const locked = await page.waitForFunction(() => __hs.lock.target, { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const locked = await page.waitForFunction(() => __hs.lock.target, { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await page.keyboard.press('KeyR');
-  const released = await page.waitForFunction(() => !__hs.lock.target, { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const released = await page.waitForFunction(() => !__hs.lock.target, { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('target lock: R locks and releases', locked && released);
 
   // camera and pathing around the biggest village house
@@ -495,11 +498,16 @@ async function desktop(browser, url, errors) {
     requestAnimationFrame(tick);
   }));
   check('chapter objectives: lighting the bonfires moves the chapter on', steps.first.kind === 'sites' && steps.first.left === 3 && steps.step === 1, steps);
-  // the experience may have opened the level-up: take its first perk, as a player would
-  for (let i = 0; i < 40 && (await page.evaluate(() => __hs.state() === 'levelup')); i++) {
+  // the bonfires leave souls behind, which may open the level-up any moment: no more of them, and no perk to pick
+  await page.evaluate(() => __hs.enemies.reset());
+  await frames(page, 2);
+  if (await page.evaluate(() => __hs.state() === 'levelup')) {
+    await page.evaluate(() => { __hs.campaign.save.picks = 1; });
+    await new Promise((res) => setTimeout(res, 700));
     await page.keyboard.press('Digit1');
-    await frames(page, 2);
+    await page.waitForFunction(() => __hs.state() === 'play', WAIT);
   }
+  await page.evaluate(() => { __hs.campaign.save.picks = 0; });
   const heavy = await page.evaluate(() => new Promise((res) => {
     const { player, input } = __hs, prev = player.onSwing, dmg = {};
     Object.assign(player, { stamina: 100, stun: 0, roll: null, attack: null, counter: 0 });
@@ -539,7 +547,7 @@ async function desktop(browser, url, errors) {
   }));
   check('guide: route to the mill follows the roads over the bridge, marker on screen', guide.corners > 4 && guide.overBridge && guide.endsAtCoffin && guide.marker, guide);
   await page.keyboard.press('KeyM');
-  const mapOpen = await page.waitForFunction(() => __hs.state() === 'map' && !document.getElementById('worldmap').classList.contains('hidden'), { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const mapOpen = await page.waitForFunction(() => __hs.state() === 'map' && !document.getElementById('worldmap').classList.contains('hidden'), { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await frames(page, 3);
   const sheet = await page.evaluate(() => {
     const c = document.getElementById('wmCanvas'), g = c.getContext('2d');
@@ -550,7 +558,7 @@ async function desktop(browser, url, errors) {
   await frames(page, 10);
   sheet.paused = await page.evaluate((t0) => __hs.enemies.clock === t0, sheet.t0);
   await page.keyboard.press('KeyM');
-  const mapClosed = await page.waitForFunction(() => __hs.state() === 'play' && document.getElementById('worldmap').classList.contains('hidden'), { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const mapClosed = await page.waitForFunction(() => __hs.state() === 'play' && document.getElementById('worldmap').classList.contains('hidden'), { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('valley map: M opens it (hunt paused, sheet painted) and closes it', mapOpen && sheet.w > 100 && sheet.painted && sheet.paused && /CAP\. III/.test(sheet.title) && mapClosed, { mapOpen, ...sheet, mapClosed });
 
   // isometric view (Configurações → Perspectiva): it starts on a diagonal at the true isometric angle, and the
@@ -626,7 +634,7 @@ async function english(browser, url, errors) {
   }));
   await page.click('#play');
   await page.waitForFunction(() => __hs.state() === 'play', WAIT);
-  const banner = await page.waitForFunction(() => document.getElementById('msgTitle').textContent, { ...WAIT, timeout: 30000 }).then((h) => h.jsonValue(), () => '');
+  const banner = await page.waitForFunction(() => document.getElementById('msgTitle').textContent, { ...WAIT, timeout: 60000 }).then((h) => h.jsonValue(), () => '');
   check('English: title, settings and chapter banner', en.lang === 'en' && en.play === 'HUNT' && en.lore.startsWith('When the sun') && en.sections.includes('Controls') && /^CHAPTER/.test(banner), { ...en, banner });
   await page.close();
 
@@ -680,7 +688,7 @@ async function gamepad(browser, url, errors) {
     await frames(page, 2);
   };
   await press(0); // A on the title screen
-  const started = await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const started = await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('controller: A starts the hunt', started);
   if (!started) return page.close();
   await page.waitForFunction(() => __hs.enemies.nav && __hs.enemies.nav.ready, WAIT);
@@ -693,25 +701,25 @@ async function gamepad(browser, url, errors) {
   check('controller: right stick turns the camera', Math.abs(yaw1 - yaw0) > 0.05, { turned: +(yaw1 - yaw0).toFixed(2) });
   await crowd(page, 'ghoul', 3, 6);
   await press(4); // LB
-  const locked = await page.waitForFunction(() => __hs.lock.target, { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const locked = await page.waitForFunction(() => __hs.lock.target, { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('controller: LB locks a target', locked);
   await press(13); // D-pad down
-  const padMap = await page.waitForFunction(() => __hs.state() === 'map', { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const padMap = await page.waitForFunction(() => __hs.state() === 'map', { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await press(1); // B
-  const padBack = await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const padBack = await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('controller: D-pad down opens the valley map, B closes it', padMap && padBack, { padMap, padBack });
   await press(13);
-  await page.waitForFunction(() => __hs.state() === 'map', { ...WAIT, timeout: 30000 });
+  await page.waitForFunction(() => __hs.state() === 'map', { ...WAIT, timeout: 60000 });
   await press(3); // Y on the map
-  const padBook = await page.waitForFunction(() => __hs.state() === 'panel' && !document.getElementById('journal').classList.contains('hidden'), { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const padBook = await page.waitForFunction(() => __hs.state() === 'panel' && !document.getElementById('journal').classList.contains('hidden'), { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await press(1);
-  await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 30000 });
+  await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 60000 });
   check('controller: Y on the map opens the journal', padBook);
   await page.evaluate(() => { const p = __hs.player, f = p.tryRoll.bind(p); window.__rolled = false; p.tryRoll = (...a) => { window.__rolled = true; return f(...a); }; });
   await press(1); // B in the hunt
   check('controller: B dodges', await page.evaluate(() => window.__rolled && !__hs.isoView.on));
   await press(9); // Start
-  const paused = await page.waitForFunction(() => __hs.state() === 'pause', { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const paused = await page.waitForFunction(() => __hs.state() === 'pause', { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('controller: Start pauses', paused);
   await page.close();
 }
@@ -740,20 +748,20 @@ async function touch(browser, url, errors) {
   const alvo = await page.$('#touch [data-key="KeyR"]');
   const box = alvo && (await alvo.boundingBox());
   if (box) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-  const locked = await page.waitForFunction(() => __hs.lock.target, { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const locked = await page.waitForFunction(() => __hs.lock.target, { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('touch ALVO button locks a target', !!box && locked);
   await page.evaluate(() => { const p = __hs.player, f = p.tryRoll.bind(p); window.__rolled = false; p.tryRoll = (...a) => { window.__rolled = true; return f(...a); }; });
   const esq = await (await page.$('#touch [data-key="Dodge"]'))?.boundingBox();
   if (esq) await page.touchscreen.tap(esq.x + esq.width / 2, esq.y + esq.height / 2);
-  const tapDodge = await page.waitForFunction(() => window.__rolled, { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const tapDodge = await page.waitForFunction(() => window.__rolled, { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('touch ESQUIVA button dodges', !!esq && tapDodge);
   // a tap on the minimap opens the valley map, a tap on the map goes back to the hunt
   const mini = await (await page.$('#tbMap'))?.boundingBox();
   if (mini) await page.touchscreen.tap(mini.x + mini.width / 2, mini.y + mini.height / 2);
-  const tapMap = await page.waitForFunction(() => __hs.state() === 'map' && document.getElementById('touch').classList.contains('hidden'), { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const tapMap = await page.waitForFunction(() => __hs.state() === 'map' && document.getElementById('touch').classList.contains('hidden'), { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await page.waitForFunction(() => performance.now() - __hs.worldMap.openAt > 500, WAIT);
   await page.touchscreen.tap(60, 60);
-  const tapBack = await page.waitForFunction(() => __hs.state() === 'play' && !document.getElementById('touch').classList.contains('hidden'), { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  const tapBack = await page.waitForFunction(() => __hs.state() === 'play' && !document.getElementById('touch').classList.contains('hidden'), { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   check('touch: tapping the minimap opens the valley map, a tap closes it', !!mini && tapMap && tapBack, { tapMap, tapBack });
   await page.close();
 }
@@ -772,26 +780,29 @@ try {
   server = await serve(OUT);
   prodServer = await serve(PROD);
   const url = `http://127.0.0.1:${server.address().port}/`;
-  // two independent halves at the same time, each in a browser of its own (and so with its own localStorage)
+  // three independent parts at the same time, each in a browser of its own (and so with its own localStorage)
   const launch = async () => {
     const b = await puppeteer.launch({
       executablePath: exe, headless: true, pipe: true,
-      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
+      args: [...DRAW, '--mute-audio'],
     });
     browsers.push(b);
+    // opening a page may take as long as anything else here (WAIT): several browsers share a busy machine
+    const open = b.newPage.bind(b);
+    b.newPage = async () => { const p = await open(); p.setDefaultNavigationTimeout(WAIT.timeout); return p; };
     return b;
   };
-  const halves = [
+  const parts = [
     async (b) => { await desktop(b, url, errors); },
     async (b) => {
       await gamepad(b, url, errors);
       await english(b, url, errors);
-      await villagers(b, url, errors);
       await touch(b, url, errors);
       await offline(b, `http://127.0.0.1:${prodServer.address().port}/`, PROD, errors);
     },
+    async (b) => { await villagers(b, url, errors); },
   ];
-  const ends = await Promise.allSettled(halves.map(async (run) => run(await launch())));
+  const ends = await Promise.allSettled(parts.map(async (run) => run(await launch())));
   for (const r of ends) if (r.status === 'rejected') check('smoke test ran to the end', false, r.reason.stack || String(r.reason));
 } catch (e) {
   check('smoke test ran to the end', false, e.stack || String(e));
