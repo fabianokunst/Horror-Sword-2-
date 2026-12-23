@@ -181,7 +181,7 @@ class Matei extends Tale {
   update(dt) {
     const { G, d } = this, p = this.story.people.matei;
     if (d.s === 1 && d.n >= 3 && !p.shown) this.settle();
-    if (!this.lead) { G.hud.untrack('escort'); return; }
+    if (!this.lead) { G.hud.untrack('escort'); this.play(dt); return; }
     const h = G.player.pos, foes = G.enemies.near(p.pos, 8), close = foes.filter((e) => dist(e.pos, p.pos) < 4.5).length;
     // he walks in the hunter's footsteps, so walls and water are never in his way
     const last = this.crumbs[this.crumbs.length - 1];
@@ -221,6 +221,15 @@ class Matei extends Tale {
       return;
     }
     if (dist(p.pos, this.home) < 9 && dist(h, this.home) < 12) this.arrive();
+  }
+
+  // safe at home: by day he runs around the well, and stops to look at the hunter
+  play(dt) {
+    const { G } = this, p = this.story.people.matei;
+    if (!this.done || dist(p.pos, G.player.pos) < 4) return;
+    if (G.isNight) { if (dist(p.pos, this.home) > 0.3) p.walk(this.home.x, this.home.z, 3, dt); return; }
+    const a = Math.atan2(p.pos.x, p.pos.z - 110) + 0.5;
+    p.walk(Math.sin(a) * 3, 110 + Math.cos(a) * 3, 4.2, dt);
   }
 
   arrive() {

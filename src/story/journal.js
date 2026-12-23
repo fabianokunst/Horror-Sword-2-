@@ -35,7 +35,8 @@ export class Journal {
     this.keys = el('p', null, this.el, 'lu-keys desk-only', L('← → seção · ↑ ↓ escolher · Enter usar · J fechar', '← → section · ↑ ↓ choose · Enter use · J close'));
     const shut = el('button', null, this.el, 'secondary', L('FECHAR', 'CLOSE'));
     shut.addEventListener('click', () => { this.shut = true; });
-    // phones have no J: the valley map carries a button to the journal
+    // phones have no J: the valley map carries a button to the journal (and controllers open it from there with Y)
+    this.G.worldMap.onJournal = () => this.story.later(() => this.show());
     const map = document.getElementById('worldmap');
     if (map) {
       const b = el('button', 'jrBtn', map, 'secondary', L('DIÁRIO', 'JOURNAL'));

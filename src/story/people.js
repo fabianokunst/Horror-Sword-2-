@@ -5,7 +5,7 @@ import { Rig, humanBones, humanBody, eyes, tube, ellipsoid, registerModel, makeM
 import { box, cyl } from '../models.js';
 import { groundAt } from '../world.js';
 import { canvasTexture } from '../ps1.js';
-import { damp, wrap } from '../anim.js';
+import { damp, smooth, wrap } from '../anim.js';
 
 // o: colors of humanBody, plus { w: girth, skirt: [top, hem], hair: [style, color], beard: [style, color],
 // hat: [style, color, band], eye, brow, more(R): whatever else they wear or carry }
@@ -169,6 +169,7 @@ export class Person {
     this.look = 0;
     this.fear = 0; // 0 upright … 1 crouched, arms over the head
     this.talking = 0;
+    this.work = null; // 0…1: how far into a hammer blow (the smith at his anvil)
     if (o.solid !== false) G.world.addObstacle((this.obstacle = { x: o.x, z: o.z, r: 0.45 }));
   }
 
@@ -219,11 +220,11 @@ export class Person {
     this.speed = 0;
   }
 
-  pose(dt, time) { poseBody(this.m, { time: time + this.ph, dt, speed: this.speed / this.scale, look: this.look, fear: this.fear, stoop: this.o.stoop || 0, talking: (this.talking = Math.max(0, this.talking - dt)), ghost: this.o.ghost, s: (this.s ??= { w: 0, ph: 0 }) }); }
+  pose(dt, time) { poseBody(this.m, { time: time + this.ph, dt, speed: this.speed / this.scale, look: this.look, fear: this.fear, stoop: this.o.stoop || 0, talking: (this.talking = Math.max(0, this.talking - dt)), work: this.work, ghost: this.o.ghost, s: (this.s ??= { w: 0, ph: 0 }) }); }
 }
 
 // the body of anyone in the valley, standing, talking, walking or cowering (also used by the portrait of talk.js)
-export function poseBody(m, { time, dt, speed, look, fear, stoop, talking, ghost, s }) {
+export function poseBody(m, { time, dt, speed, look, fear, stoop, talking, ghost, work = null, s }) {
   s.w = damp(s.w, Math.min(1, speed / 3), 10, dt);
   s.ph += speed * dt * (speed > 4 ? 2 : 2.6);
   const w = s.w, run = Math.min(1, Math.max(0, (speed - 3) / 3)), br = Math.sin(time * 1.7), sw = Math.sin(s.ph) * (0.55 + run * 0.35) * w, k = fear;
@@ -244,6 +245,17 @@ export function poseBody(m, { time, dt, speed, look, fear, stoop, talking, ghost
   set('legR', -sw * 1.1 - k * 1.35);
   set('shinL', Math.max(0, -Math.sin(s.ph - 0.9)) * 1.1 * w + k * 1.9);
   set('shinR', Math.max(0, Math.sin(s.ph - 0.9)) * 1.1 * w + k * 1.9);
+  if (work != null) {
+    // up slowly, down hard, a moment on the iron
+    const up = work < 0.6 ? smooth(0, 0.55, work) : 1 - smooth(0.6, 0.7, work);
+    set('spine', 0.22 - up * 0.2, -0.3 + up * 0.15);
+    set('chest', 0.12 - up * 0.12, -0.25);
+    set('head', 0.3, -0.2);
+    set('armR', -0.75 - up * 1.7, 0.25, -0.1);
+    set('foreR', -0.5 - up * 1.1);
+    set('armL', -0.7, 0, 0.2);
+    set('foreL', -0.6);
+  }
   if (ghost) { set('legL', 0.12 + br * 0.05); set('legR', 0.2 - br * 0.05); set('shinL', 0.3); set('shinR', 0.25); }
 }
 

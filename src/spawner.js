@@ -23,6 +23,8 @@ export const PACKS = [
   { id: 'choir', of: ['bride', 'bride', 'bat', 'bat'], how: 'sky', w: 1.5, text: L('Um canto gelado vem do alto...', 'A chilling song comes from above...') },
 ];
 export const registerPack = (p) => { PACKS.push(p); };
+// these run away, wander off or stand still while watched: no use in a group that has to be brought down (encounters)
+export const LONERS = ['thief', 'listener', 'scarecrow'];
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 

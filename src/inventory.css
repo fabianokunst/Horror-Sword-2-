@@ -216,7 +216,7 @@ body.touch #invPrompt { display: flex; align-items: center; min-height: 44px; }
   position: fixed;
   left: 50%;
   /* below the objective line */
-  top: calc(var(--pad, 16px) + var(--st, 0px) + clamp(28px, 5.5vmin, 60px));
+  top: calc(var(--pad, 16px) + var(--st, 0px) + clamp(46px, 8.4vmin, 92px));
   transform: translateX(-50%);
   font-size: clamp(16px, 3vmin, 24px);
   color: #ffd060;

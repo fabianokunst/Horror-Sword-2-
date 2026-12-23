@@ -9,6 +9,7 @@
 //   menu  — title, pause, death and victory screens: A or Start presses the main button, B closes the settings
 const DEAD = 0.18; // stick dead zone
 const LOOK = 1100; // camera speed at full right-stick tilt, in mouse pixels per second
+const TOSS_HOLD = 0.35;
 const REPEAT = 0.1; // a held sword button keeps the combo going
 const NAV_FIRST = 0.35, NAV_NEXT = 0.14; // stick-as-arrows auto-repeat in menus
 
@@ -25,6 +26,7 @@ export class Gamepads {
   constructor(input) {
     this.input = input;
     this.prev = [];
+    this.r3 = 0; // seconds it has been held
     this.held = new Set(); // virtual keys this module is holding down
     this.repeat = 0;
     this.nav = { dir: '', t: 0 };
@@ -105,7 +107,9 @@ export class Gamepads {
       tap(B.LEFT, 'RunePrev');
       tap(B.RIGHT, 'KeyX');
       tap(B.LB, 'KeyR');
-      tap(B.R3, 'KeyG');
+      // R3: a click throws what is in hand, holding it changes what is in hand
+      if (down(B.R3)) { if ((this.r3 += dt) >= TOSS_HOLD && this.r3 - dt < TOSS_HOLD) { inp.press('KeyH'); inp.release('KeyH'); } }
+      else { if (this.prev[B.R3] && this.r3 < TOSS_HOLD) { inp.press('KeyG'); inp.release('KeyG'); } this.r3 = 0; }
       tap(B.BACK, 'Tab');
       tap(B.START, 'GamepadPause');
       tap(B.UP, 'KeyE');
@@ -114,6 +118,7 @@ export class Gamepads {
       const tap = (i, code) => { if (edge(i)) { inp.press(code); inp.release(code); } };
       tap(B.A, 'Enter');
       tap(B.B, 'KeyC');
+      tap(B.Y, 'KeyJ');
       tap(B.BACK, 'Tab');
       tap(B.START, 'Escape');
       tap(B.UP, 'ArrowUp');

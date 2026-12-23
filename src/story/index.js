@@ -181,6 +181,7 @@ export class Story {
       p.update(dt, s.time);
     }
     this.strays.frame(dt, s);
+    if (!hide) this.forge.work(this.people.radu, dt);
     this.forge.frame(s.time);
     for (const f of this.finds) if (f.root.visible) f.glow.scale.setScalar(1 + Math.sin(s.time * 4 + f.x) * 0.25);
   }

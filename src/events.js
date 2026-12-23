@@ -11,6 +11,7 @@ import { glowSprite } from './ps1.js';
 import { box, cyl, group, bake } from './models.js';
 import { WORLD_MAT, WORLD_GLOW } from './structures.js';
 import { groundRing } from './hazards.js';
+import { LONERS } from './spawner.js';
 import { sfx, registerSfx, synth } from './audio.js';
 import { Person } from './story/people.js';
 import { L } from './i18n.js';
@@ -369,7 +370,7 @@ export class Events {
 
   send(id) {
     const { G } = this;
-    this.kinds = (G.spawner.pool || ['ghoul']).filter((t) => G.enemies.TYPES[t] && !G.enemies.TYPES[t].boss);
+    this.kinds = (G.spawner.pool || ['ghoul']).filter((t) => G.enemies.TYPES[t] && !G.enemies.TYPES[t].boss && !LONERS.includes(t));
     if (!this.kinds.length) this.kinds = ['ghoul'];
     const ev = this.all[id];
     if (ev.begin() === false) return false;

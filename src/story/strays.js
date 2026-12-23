@@ -1,6 +1,7 @@
 // Villagers caught on the roads at night (events.js says when): creatures close in on them and there is little time.
 // Whoever is saved makes it back to Borgo, where the square fills up again as the hunt goes on.
 import { sfx } from '../audio.js';
+import { LONERS } from '../spawner.js';
 import { L } from '../i18n.js';
 import { Person } from './people.js';
 
@@ -55,7 +56,7 @@ export class Strays {
     who.place(at.x, at.z);
     who.show(true);
     who.fear = 1;
-    const kinds = (G.spawner.pool || ['ghoul']).filter((t) => !G.enemies.TYPES[t]?.boss), foes = [];
+    const kinds = (G.spawner.pool || ['ghoul']).filter((t) => !G.enemies.TYPES[t]?.boss && !LONERS.includes(t)), foes = [];
     for (let i = 0, n = 3 + Math.min(2, Math.floor(G.save.chapter / 2)); i < n; i++) {
       const b = (i / n) * Math.PI * 2, q = G.world.openSpot(at.x + Math.sin(b) * 3.4, at.z + Math.cos(b) * 3.4, 0.6, 4);
       const e = q && G.enemies.spawnAt(kinds[Math.floor(Math.random() * kinds.length)], q.x, q.z, { elite: false });

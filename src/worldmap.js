@@ -263,6 +263,7 @@ export class WorldMap {
   // false once the player closes it (M, Esc, Tab, a tap, right click; on a controller B, A, Back, Start or ↓)
   handle(input) {
     if (this.tapped) return false;
+    if (this.onJournal && input.hit('KeyJ')) { this.onJournal(); return false; }
     return !['KeyM', 'Escape', 'Tab', 'KeyI', 'KeyC', 'Enter', 'Space', 'ArrowDown', 'Mouse2'].some((k) => input.hit(k));
   }
 

@@ -413,7 +413,7 @@ function openMap() {
   worldMap.open({
     title: `${campaign.tag} — ${campaign.chapter.title}`,
     goal: goal.text,
-    hint: input.touch ? L('Toque para voltar', 'Tap to go back') : pads.active ? L('B ou ↓ para voltar', 'B or ↓ to go back') : L('M ou clique direito para voltar', 'M or right click to go back'),
+    hint: input.touch ? L('Toque para voltar', 'Tap to go back') : pads.active ? L('Y: diário · B ou ↓ para voltar', 'Y: journal · B or ↓ to go back') : L('J: diário · M ou clique direito para voltar', 'J: journal · M or right click to go back'),
   });
   sfx.paper();
 }

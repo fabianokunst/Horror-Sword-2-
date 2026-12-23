@@ -24,8 +24,8 @@ export function translatePage() {
   set('.controls.desk-only',
     '<span>WASD</span> move &nbsp; <span>Mouse</span> camera &nbsp; <span>Shift</span> run &nbsp; <span>Space</span> jump &nbsp; <span>E</span> use &nbsp; <span>TAB</span> items<br />' +
     '<span>Left click</span> sword combo &nbsp; <span>Hold</span> charged blow &nbsp; <span>In the air</span> plunge &nbsp; <span>After a dodge or a sprint</span> thrust<br />' +
-    '<span>Right click / Ctrl</span> dodge &nbsp; <span>Q / F</span> silver crossbow &nbsp; <span>G</span> throw an item &nbsp; <span>R</span> lock target<br />' +
-    '<span>V</span> blade Art (full Fury) &nbsp; <span>1-6 / X / wheel</span> swap rune &nbsp; <span>M</span> map &nbsp; <span>C</span> isometric camera &nbsp; <span>N</span> sound<br />' +
+    '<span>Right click / Ctrl</span> dodge &nbsp; <span>Q / F</span> silver crossbow &nbsp; <span>G</span> throw &nbsp; <span>H</span> change what you throw &nbsp; <span>R</span> lock target<br />' +
+    '<span>V</span> blade Art (full Fury) &nbsp; <span>1-6 / X / wheel</span> swap rune &nbsp; <span>M</span> map &nbsp; <span>J</span> journal &nbsp; <span>C</span> isometric camera &nbsp; <span>N</span> sound<br />' +
     'Vampires burn at dawn · Red eyes: dodge at the last instant to counter');
   set('.controls.touch-only',
     '<span>Left side</span> move &nbsp; <span>Right side</span> drag the camera<br />' +

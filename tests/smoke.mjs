@@ -699,6 +699,13 @@ async function gamepad(browser, url, errors) {
   await press(1); // B
   const padBack = await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 30000 }).then(() => true, () => false);
   check('controller: D-pad down opens the valley map, B closes it', padMap && padBack, { padMap, padBack });
+  await press(13);
+  await page.waitForFunction(() => __hs.state() === 'map', { ...WAIT, timeout: 30000 });
+  await press(3); // Y on the map
+  const padBook = await page.waitForFunction(() => __hs.state() === 'panel' && !document.getElementById('journal').classList.contains('hidden'), { ...WAIT, timeout: 30000 }).then(() => true, () => false);
+  await press(1);
+  await page.waitForFunction(() => __hs.state() === 'play', { ...WAIT, timeout: 30000 });
+  check('controller: Y on the map opens the journal', padBook);
   await page.evaluate(() => { const p = __hs.player, f = p.tryRoll.bind(p); window.__rolled = false; p.tryRoll = (...a) => { window.__rolled = true; return f(...a); }; });
   await press(1); // B in the hunt
   check('controller: B dodges', await page.evaluate(() => window.__rolled && !__hs.isoView.on));

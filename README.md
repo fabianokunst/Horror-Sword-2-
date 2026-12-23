@@ -33,7 +33,7 @@ npm test         # ~30 s: monta uma cópia de desenvolvimento, joga no Chrome se
 | WASD / Mouse | mover / câmera |
 | Shift | correr |
 | Espaço | pular |
-| Clique esquerdo | espada (combo de 3 golpes, mira assistida) |
+| Clique esquerdo | espada (combo de 3 golpes, mira assistida). **Segurar e soltar:** golpe carregado · **no ar:** mergulho · **logo após esquiva ou corrida:** estocada |
 | Clique direito / Ctrl | esquiva com invencibilidade |
 | Q / F / botão do meio | besta de prata (6 virotes, recarregam sozinhos) |
 | R | travar alvo (câmera, espada e besta miram a criatura; um movimento rápido do mouse para o lado troca de alvo) |
@@ -41,7 +41,9 @@ npm test         # ~30 s: monta uma cópia de desenvolvimento, joga no Chrome se
 | 1–6 / X / roda do mouse | escolher / trocar a **runa** da espada |
 | Tab / I | inventário (no celular: botão ITENS) |
 | Mouse nas telas de escolha | no inventário, nas cartas de dom e no mercador aparece um ponteiro em forma de espada: aponte (ele fica dourado sobre o que dá para clicar) e clique; botão direito volta |
-| E | pegar item brilhando no chão · rezar no santuário · falar com o mercador |
+| G / H | arremessar o que está na mão / trocar entre pedra, pote de fogo e sal consagrado |
+| E | pegar item brilhando no chão · rezar no santuário · conversar · usar o que está por perto |
+| J | **diário**: histórias, páginas encontradas e relíquias |
 | M | **mapa do vale** (M de novo ou clique direito fecha; veja Mapa e guia) |
 | C | troca a câmera: terceira pessoa ⇄ isométrica (veja Vista isométrica) |
 | N | liga/desliga o som (também há o botão SOM no menu) |
@@ -54,14 +56,16 @@ npm test         # ~30 s: monta uma cópia de desenvolvimento, joga no Chrome se
 | Analógico esquerdo / direito | mover / câmera |
 | A (✕) | pular · nos menus: confirmar / CAÇAR / CONTINUAR |
 | B (◯) | esquiva · nos menus: voltar |
-| X (▢) / RB | espada (segure para o combo) |
+| X (▢) | espada (segure para o combo) |
+| RB | golpe carregado (segure e solte; no ar, mergulho) |
 | Y (△) | besta |
 | RT | Arte da lâmina (Fúria cheia) |
 | Direcional ◀ ▶ | trocar a runa da espada |
-| LB / R3 | travar alvo |
+| LB | travar alvo |
+| R3 | arremessar (toque) · trocar o arremesso (segure) |
 | LT / L3 | correr (segurando) |
 | Direcional ↑ | pegar item · no inventário e nas cartas de dom: mover o cursor |
-| Direcional ↓ | mapa do vale (B ou ↓ fecha) |
+| Direcional ↓ | mapa do vale (B ou ↓ fecha; Y abre o diário) |
 | Back / Select | inventário |
 | Start | pausa / continuar |
 
@@ -82,10 +86,12 @@ Funciona de celulares pequenos (iPhone SE) a monitores ultrawide, em paisagem ou
 | ALVO | trava/solta o alvo (aceso enquanto travado); deslizar rápido no lado direito troca de alvo |
 | ARTE | Arte da lâmina (o botão acende quando a Fúria enche) |
 | RUNA | troca a runa da espada (mostra o símbolo da runa na lâmina) |
+| PESADO | segure e solte: golpe carregado; no ar, mergulho |
+| LANÇAR | arremessa; toque no nome do item, no canto, para trocar |
 | CORRER | liga a corrida; desliga ao soltar o analógico |
 | ITENS / ❚❚ | inventário / pausa |
 | Toque no aviso do item | pegar item |
-| Toque no minimapa | mapa do vale (toque de novo para voltar) |
+| Toque no minimapa | mapa do vale (toque de novo para voltar; o botão DIÁRIO abre o diário) |
 
 Ao tocar em CAÇAR o jogo entra em tela cheia (no Android também trava em paisagem). Se o app for para segundo plano, o jogo pausa. Usar mouse/teclado ou toque no meio da partida troca o esquema de controle automaticamente.
 
@@ -94,6 +100,12 @@ Ao tocar em CAÇAR o jogo entra em tela cheia (no Android também trava em paisa
 ## Combate
 
 - **Aviso de golpe:** quando uma criatura começa um ataque, o corpo pisca em vermelho e um brilho vermelho acende nos olhos até o golpe cair (além do som de aviso). O lobisomem se agacha antes do salto e pula para onde você estava no fim do agachamento.
+- **Um botão, vários golpes:** o combo no chão; o **golpe carregado** (segurar), largo e forte, que arremessa criaturas e quebra armaduras; a **estocada**, longa e rápida, logo depois de uma esquiva ou no meio da corrida; o **mergulho**, de cima para baixo, no ar. Golpes seguidos quebram o **equilíbrio** da criatura (a barra fina sob a vida das grandes) e a deixam aberta por um instante.
+- **Perigos no chão:** todo ataque pesado aparece antes como uma área vermelha que vai se enchendo. Poças de veneno, fogo, sangue, gelo ou chão santo ferem quem pisa nelas, e várias também ferem as criaturas.
+- **Arremessos:** a **pedra** não acaba, atordoa por um instante e o barulho atrai quem caça pelo ouvido; o **pote de fogo** estoura e deixa o chão em chamas; o **sal consagrado** faz um círculo onde as criaturas queimam. Os dois últimos (até 5 de cada) vêm do mercador, de baús e de quem cai.
+- **A noite respira:** calmaria, criaturas soltas, uma **onda** (horda saindo da terra, enxame do céu, matilha pelos dois flancos, vampiros na névoa, um cortejo pela estrada...) e calmaria de novo. De dia o vale fica quase quieto.
+- **Elites** têm um poder com nome sobre a cabeça e cor própria: Veloz, Sanguessuga, Explosivo, Blindado (só golpes pesados quebram a armadura), Gélido, Peçonhento, Tormentoso, Invocador, Protetor e Espectral. Cada um pede uma resposta diferente.
+- **Sequência de abates:** cada criatura abatida a tempo mantém a sequência. Quanto maior, mais rápido a Fúria enche e mais almas caem; uma boa sequência paga um bônus ao terminar.
 - **Vez de atacar:** só algumas criaturas atacam ao mesmo tempo; as outras rondam em volta esperando a vez. Peregrino 2, Caçador 3, Van Helsing 3, Pesadelo 4, e +1 por ciclo de novo jogo+ (até +2). Chefes não esperam.
 - **Esquiva perfeita:** esquivar no último instante antes do golpe (até 0,25 s antes) deixa as criaturas em câmera lenta por ~1 s (a imagem esfria), devolve stamina e abre uma janela de contra-ataque em que a espada causa 1,75× de dano.
 - **Golpes especiais:** o **vampiro** dá uma investida rápida em linha reta a meia distância (se encolhe e os olhos brilham antes); a **noiva** grita quando você está perto — sem esquiva, o caçador fica atordoado por um instante; a **bruxa** (nova, a partir do capítulo III) fica a 8–13 m, lança fogo-fátuo verde que persegue um pouco e foge quando você se aproxima — a besta é a melhor resposta. Todos dão para interromper com um golpe e contam na vez de atacar.
@@ -119,11 +131,11 @@ A caçada é dividida em capítulos; cada um tem um objetivo (linha no topo da t
 
 | Cap. | Nome | Objetivo |
 |---|---|---|
-| I | A Primeira Noite | sobreviver até o amanhecer |
-| II | O Cemitério | destruir o caixão (guardado por vampiros e carniçais) |
-| III | Uivos no Moinho | destruir o caixão (guardado pelo Lobo Alfa e a matilha) |
-| IV | As Noivas da Abadia | destruir o caixão (guardado pelas três noivas, que não queimam ao sol) |
-| V | Lua de Sangue | abater 30 criaturas sob a lua de sangue; abre o portão do castelo |
+| I | A Primeira Noite | acender as três fogueiras de Borgo; depois, sobreviver até o amanhecer lutando perto do fogo, que cura o caçador e queima as criaturas |
+| II | O Cemitério | quebrar os três túmulos profanados (o último acorda o Coveiro); depois, destruir o caixão |
+| III | Uivos no Moinho | caçar os três batedores da matilha, cada um com um poder; depois, enfrentar o Lobo Alfa junto ao caixão |
+| IV | As Noivas da Abadia | apagar as três velas negras, cada uma guardada por uma noiva diferente; depois, a Abadessa e o caixão |
+| V | Lua de Sangue | purificar os três altares de sangue, resistindo dentro do círculo; depois, derrubar os dois vigias do portão do castelo |
 | VI | O Conde Drácula | invadir o pátio e derrotar o Conde |
 
 Só o caixão do capítulo atual pode ser quebrado. A cada capítulo as criaturas ganham vida/dano e a chance de virem como **elite** (maiores, com brilho vermelho, 3× almas). Ao derrotar o Conde começa o **Ciclo II** (novo jogo+): tudo volta ao lugar, mais forte, com todas as criaturas soltas desde o capítulo I; o ciclo se repete sem limite.
@@ -139,6 +151,28 @@ Só o caixão do capítulo atual pode ser quebrado. A cada capítulo as criatura
 
 **Evolução:** almas dão experiência; cada nível dá +4 de vida, +2% de dano e a escolha de 1 entre 3 **dons** (vigor, couraça, fôlego, lâmina rúnica, alcance, golpe de misericórdia, sede de sangue, colheita de almas, aljava, prata benta, mãos ágeis, virote perfurante, passo fantasma, pés ligeiros, ira santa (Fúria enche mais rápido), ressonância (efeitos das runas mais fortes), mestre de armas (Artes mais fortes); cada um com vários níveis). Concluir um capítulo dá meio nível de bônus. Os títulos mudam a cor da lâmina, da lanterna e dos golpes: Aprendiz (ciano) → Juramentado (nv 5, ouro) → Matador de Vampiros (10, carmesim) → Inquisidor (15, violeta) → Lenda da Noite (22, prata). No level-up o jogo pausa: toque/clique na carta, teclas 1-2-3 ou mova o mouse e clique.
 
+**Presságios:** a partir da segunda noite, ao anoitecer, o caçador escolhe uma entre três cartas. Cada uma piora a noite de um jeito e paga por isso de outro, até o amanhecer: Noite de Asas, Névoa Cega, Noite Faminta, Lua de Ferro, Noite em Brasa, Terra Inquieta, Corte Sombria, Chuva de Estrelas e Dança das Lâminas. As mesmas cartas não voltam na noite seguinte, e a Lua de Sangue e o duelo final não têm presságio.
+
+**Encontros na estrada:** à noite, longe de Borgo e fora dos duelos, o vale apronta alguma coisa, sem repetir as duas últimas: uma **estrela cadente** que é preciso alcançar antes que esfrie; um **baú amaldiçoado** que chama criaturas e só abre para quem aguenta dentro do círculo; um **duelo** com alguém parado no meio da estrada; um **morador cercado** (os salvos voltam para Borgo e enchem a praça); e o **homem do guarda-chuva**, com três ofertas não muito justas.
+
+## Borgo e suas histórias
+
+Sete moradores têm nome, retrato e coisas diferentes a dizer em cada capítulo. Alguns pedem favores (**!** sobre a cabeça e no mapa), e nenhum se resolve do mesmo jeito que o outro. Vale conversar para saber mais; o diário (**J**) guarda cada passo e nada disso é obrigatório para terminar a caçada.
+
+| História | O que se faz |
+|---|---|
+| O Cachecol Vermelho | seguir pegadas e trazer Matei para casa, assustado, no ritmo dele |
+| O Enforcado Inocente | juntar três pistas, dizer um nome ao fantasma e decidir o que contar (três finais) |
+| Os Quatro Sinos | tocar com a espada os sinos da estrada do cemitério, na ordem escondida num verso e nas inscrições; o toque errado acorda os mortos |
+| Flores que Escutam | colher flores da lua à noite, no lago, sem correr |
+| Ferraduras em Brasa | seguir as marcas de casco pelas estradas e derrubar o Cavaleiro sem Cabeça |
+| O Diário de Van Helsing | achar as oito páginas perdidas pelo vale; o diário dá uma pista de onde está cada uma |
+
+- **Relíquias:** as histórias, os segredos e as criaturas mais raras deixam relíquias, cada uma com um poder próprio (sobreviver a um golpe mortal uma vez por noite, deixar fogo ao correr, absorver um golpe inteiro...). Dá para usar três ao mesmo tempo, escolhidas no diário.
+- **Forja de Radu:** almas melhoram a lâmina (+12% de dano), a besta (+20% de dano e recarga mais rápida) e o casaco (-7% de dano recebido), até quatro vezes cada (35, 80, 150 e 260 almas).
+- **Confissão:** por 60 almas, o Padre Anselmo devolve os dons para escolher de novo.
+- **Remédio:** Baba Dochia entrega um por noite depois de receber as flores.
+
 **Mapa e guia:** quando o objetivo é um lugar (os caixões, o pátio do castelo), o jogo mostra o caminho de três jeitos:
 
 - **Na tela:** um ◆ dourado com a distância flutua sobre o objetivo; fora da vista, ele fica preso na borda com uma seta para o lado certo (embaixo quando está às suas costas).
@@ -147,7 +181,7 @@ Só o caixão do capítulo atual pode ser quebrado. A cada capítulo as criatura
 
 A rota (`src/route.js`) segue as estradas sempre que isso compensa em vez de cortar pelo mato: atravessa o rio pela ponte e só sai da estrada no último trecho. Em **Configurações → Mapa** dá para fixar o norte no minimapa e esconder o marcador da tela.
 
-**Santuários e mercador:** os 8 santuários de beira de estrada (✝ dourado no minimapa) são pontos de descanso: **E** (toque no aviso, ou ↑ no controle) para rezar — vida, stamina e virotes cheios e o progresso é salvo ali, então ao cair você volta ao último santuário. Cada santuário atende uma vez por noite (a luz fica fraca depois). As almas (✦ no HUD) são também moeda: o **mercador** na praça de Borgo (¤ no minimapa) vende Erva Verde (8), Erva Vermelha (10), Água Benta (18), Ervas Mistas V+R (30) e Incenso de Ira (25, enche a Fúria). O jogo pausa enquanto a loja está aberta (1-5 / ← → Enter / toque / controle).
+**Santuários e mercador:** os 8 santuários de beira de estrada (✝ dourado no minimapa) são pontos de descanso: **E** (toque no aviso, ou ↑ no controle) para rezar — vida, stamina e virotes cheios e o progresso é salvo ali, então ao cair você volta ao último santuário. Cada santuário atende uma vez por noite (a luz fica fraca depois). As almas (✦ no HUD) são também moeda: o **mercador** na praça de Borgo (¤ no minimapa) vende Erva Verde (8), Erva Vermelha (10), Água Benta (18), Ervas Mistas V+R (30) e Incenso de Ira (25, enche a Fúria), pote de fogo (12) e sal consagrado (14). O jogo pausa enquanto a loja está aberta (números / ← → Enter / toque / controle).
 
 **Save:** fica no `localStorage` do navegador (`horror-sword:save`, recordes em `horror-sword:records`). O checkpoint é gravado ao começar e ao concluir cada capítulo e ao rezar num santuário (posição, hora do dia, nível, dons, inventário, almas, runas e maestria). No menu aparece CONTINUAR com o resumo do save, ou "Nova caçada" para escolher outra dificuldade.
 
@@ -166,6 +200,14 @@ A rota (`src/route.js`) segue as estradas sempre que isso compensa em vez de cor
 - `src/player.js` — movimento, combo, esquiva, besta, tempo das Artes (`startArt`); atributos vindos dos dons (`applyStats`), cor do título (`setRank`) e da runa (`setRuneColor`).
 - `src/runes.js`, `src/runes.css` — runas da espada: catálogo, efeito de cada golpe, barra de Fúria, Artes (anel de fogo, lâmina de sangue, raios, sopro gelado, clarão), maestria por abates (gravada no save) e a linha da runa no HUD.
 - `src/enemies.js` — IA (teleporte em névoa, salto do lobisomem, rasante das noivas), aviso visual dos golpes, vez de atacar, detecção da esquiva perfeita e câmera lenta das criaturas, spawns definidos pelo capítulo, escala de dificuldade, elites e guardiões nomeados, almas, virotes; efeitos das runas nas criaturas (fogo, lentidão e congelamento, selo de luz que explode ao cair).
+- `src/bus.js` — avisos do jogo (abate, golpe, anoitecer, capítulo...): quem faz acontecer emite, quem se interessa escuta, e nenhum sistema precisa conhecer o outro.
+- `src/extras.js` — monta os sistemas em volta do núcleo e descreve os ganchos que `main.js` chama em cada um (`start`, `update`, `frame`, `sky`, `swing`, `near`, `marks`). Um sistema novo entra aqui.
+- `src/spawner.js` — quem aparece, quando e como: calmaria, subida e onda; os bandos (`PACKS`) se liberam sozinhos conforme o capítulo solta as criaturas deles.
+- `src/affixes.js` — poderes das elites. `src/hazards.js` — áreas avisadas, poças e explosões. `src/streak.js` — sequência de abates. `src/combattext.js` — textos sobre as criaturas.
+- `src/quests.js` — objetivos físicos dos capítulos: fogueiras, túmulos, velas e altares (usar, quebrar ou resistir dentro do círculo).
+- `src/omens.js`, `src/omens.css` — presságios da noite. `src/events.js` — encontros na estrada, um de cada vez.
+- `src/relics.js` — relíquias e seus poderes. `src/pouch.js`, `src/pouch.css` — arremessos.
+- `src/story/` — Borgo: `people.js` (modelos e animação dos moradores), `talk.js` (caixa de conversa com retrato e escolhas; as falas são roteiros `async`), `tales.js` (moradores, páginas e as seis histórias), `journal.js` (diário), `forge.js` (bigorna de Radu), `strays.js` (moradores em perigo) e `index.js` (junta tudo e grava em `save.story`).
 - `src/interact.js`, `src/interact.css` — santuários (rezar: cura, recarga e checkpoint, uma vez por noite) e o mercador de Borgo (loja com almas, aviso na tela tocável).
 - `src/nav.js` — navegação das criaturas a pé: grade de 1 m numa janela de 112 m em volta do caçador, desenhada a partir dos círculos de colisão do mundo (refeita a cada 2 m andados ou 1 s), teste de linha de visão e campo de fluxo (Dijkstra em 8 direções) calculado só quando alguma criatura perde o caçador de vista.
 - `src/route.js` — rota até o objetivo: as estradas viram um grafo (cruzamentos e bifurcações) e o caminho segue por elas quando sair da estrada (mato, morros, rio) sairia mais caro.

@@ -4,8 +4,12 @@ import { box, cyl, group, bake } from '../models.js';
 import { WORLD_MAT, WORLD_GLOW } from '../structures.js';
 import { glowSprite } from '../ps1.js';
 import { groundAt } from '../world.js';
-import { sfx } from '../audio.js';
+import { sfx, registerSfx, synth } from '../audio.js';
 import { L } from '../i18n.js';
+
+registerSfx({
+  anvil(t, pos) { const o = synth.out(pos, 0.35); for (const [f, g] of [[1180, 0.22], [2790, 0.12], [4210, 0.06]]) synth.osc(o, t, 'triangle', f * synth.rnd(0.98, 1.02), f * 0.99, 0.5, g, 0.001); synth.noise(o, t, 'bandpass', 3200, 1800, 0.05, 0.3, 2, 0.001); },
+});
 
 const PRICE = [35, 80, 150, 260];
 const WORK = [
@@ -88,6 +92,18 @@ export class Forge {
     const at = (lx, lz) => ({ x: x + lx * Math.cos(ry) + lz * Math.sin(ry), z: z - lx * Math.sin(ry) + lz * Math.cos(ry) });
     for (const [lx, lz, r] of [[-1, -2.2, 0.9], [0.4, -2.2, 0.9], [-1.1, 0.6, 0.5], [1.5, -0.6, 0.5], [1.7, 1.2, 0.35], [1.7, 2, 0.35]]) world.addObstacle({ ...at(lx, lz), r });
     this.fire = { ...at(-0.3, -1.7), y: root.position.y + 1.4 };
+    this.anvil = { ...at(-0.8, 0.6), y: root.position.y + 1.1 };
+  }
+
+  // Radu hammers whenever nobody is waiting for him
+  work(radu, dt) {
+    const p = this.G.player.pos, d = Math.hypot(p.x - radu.pos.x, p.z - radu.pos.z), was = radu.work;
+    if (d < 5 || d > 60 || radu.talking) { radu.work = null; return; }
+    radu.work = ((was ?? 0) + dt / 1.25) % 1;
+    if (was != null && was < 0.7 && radu.work >= 0.7) {
+      if (d < 34) sfx.anvil(this.anvil);
+      this.G.fx.burst(this.anvil, 0xffc060, 7, { speed: 3.5, up: 2.5, gravity: -9, life: 0.35, size: 0.07 });
+    }
   }
 
   frame(time) {
