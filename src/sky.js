@@ -145,8 +145,8 @@ export class SkyDome {
       if (d > R) continue;
       const dith = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]][y & 3][x & 3] / 16;
       let v = 1 - (d / R) ** 4 * 0.22;
-      for (const [a, b, r] of seas) if (Math.hypot(x - a, y - b) < r + dith * 2) v *= 0.8;
-      for (const [a, b, r] of holes) { const q = Math.hypot(x - a, y - b); if (q < r) v *= x + y < a + b ? 0.66 : 1.08; }
+      for (const [a, b, r] of seas) if (Math.hypot(x - a, y - b) < r + dith * 2) v *= 0.66;
+      for (const [a, b, r] of holes) { const q = Math.hypot(x - a, y - b); if (q < r) v *= x + y < a + b ? 0.5 : 1.1; }
       // the shadow's edge is half an ellipse; phase: 0 full, up to ±0.7 of the disc in the dark
       const edge = Math.sqrt(Math.max(0, R * R - dy * dy)), dark = phase > 0 ? dx - edge * (1 - phase * 2) : -dx - edge * (1 + phase * 2);
       if (phase && dark > dith * 4 - 2) v *= 0.1;

@@ -199,9 +199,11 @@ function pineGeometry() {
   return mergeGeometries(parts);
 }
 
-function rockGeometry() {
-  const g = new THREE.DodecahedronGeometry(1, 0);
-  mapPart(g, 0, { tex: 'rock', span: 1.6 }, { x: 0, y: 0, z: 0 });
+// drawn with the buildings' own material: one shader less to compile
+function plain(g, color, o) {
+  mapPart(g, color, o, { x: 0, y: 0, z: 0 });
+  const c = new THREE.Color(color), n = g.attributes.position.count;
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
   return g;
 }
 
@@ -223,8 +225,8 @@ function kinds() {
   KINDS = {
     dead: { mat: lambert(0x7a7266, { map: bark }) }, // merged per sector (deadtree.js), not instanced
     pine: { geo: pineGeometry(), mat: lambert(0xffffff, { vertexColors: true, side: THREE.DoubleSide, userData: { surf: { tex: surfaceTexture(), cut: true } } }), tint: true },
-    rock: { geo: rockGeometry(), mat: lambert(0x74747e, { userData: { surf: { tex: surfaceTexture() } } }) },
-    stem: { geo: base(new THREE.CylinderGeometry(0.04, 0.07, 1, 5)), mat: lambert(0xd8d0c0) },
+    rock: { geo: plain(new THREE.DodecahedronGeometry(1, 0), 0x74747e, { tex: 'rock', span: 1.6 }), mat: S.WORLD_MAT },
+    stem: { geo: plain(base(new THREE.CylinderGeometry(0.04, 0.07, 1, 5)), 0xd8d0c0, { tex: 'plaster' }), mat: S.WORLD_MAT },
     capCyan: { geo: cap, mat: basic(0x30e8ff, 1.8), glow: true },
     capPink: { geo: cap, mat: basic(0xff40c8, 1.8), glow: true },
   };

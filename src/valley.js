@@ -70,7 +70,7 @@ const lifeStrip = () => strip(CELLS, (k, x, y, rnd) => {
 const GROUND_CELLS = ['blob', 'splatA', 'splatB', 'drops', 'scorch'], GAT = Object.fromEntries(GROUND_CELLS.map((k, i) => [k, i]));
 const groundStrip = () => strip(GROUND_CELLS, (k, x, y, rnd) => {
   const d = Math.hypot(x - 7.5, y - 7.5) / 8, a = Math.atan2(y - 7.5, x - 7.5);
-  if (k === 'blob') return d < 1 && [255, 255, 255, 255 * Math.min(1, (1 - d) * 1.8)];
+  if (k === 'blob') return d < 0.95 && [255, 255, 255, d < 0.62 ? 255 : 128]; // two flat tones: an even checker, not noise
   if (k === 'scorch') return d < 1 && [255, 255, 255, 255 * (1 - d) * (0.6 + rnd() * 0.8)];
   if (k === 'drops') { for (const [px, py, r] of [[4, 5, 1.6], [10, 3, 1.1], [12, 10, 1.8], [6, 12, 1.2], [8, 8, 0.8]]) if (Math.hypot(x - px, y - py) < r) return [255, 255, 255, 255]; return null; }
   const w = k === 'splatA' ? 0.55 + 0.3 * Math.sin(a * 5 + 1) + 0.12 * Math.sin(a * 11) : 0.6 + 0.25 * Math.sin(a * 3 + 2) + 0.2 * Math.sin(a * 8);
@@ -382,11 +382,12 @@ export class Valley {
     const shade = (p, r) => {
       const y = groundAt(p.x, p.z), up = Math.max(0, p.y - y);
       if (up > 9 || y < WATER) return;
+      r *= 0.72 + 0.28 * Math.max(1 - day, Math.min(1, up)); // by day the sun already draws one: only the feet, unless in the air
       const sx = (groundAt(p.x + 0.4, p.z) - y) / 0.4, sz = (groundAt(p.x, p.z + 0.4) - y) / 0.4;
-      Q.add(p.x, y + 0.13, p.z, r * (1 + up * 0.12), r * (1 + up * 0.12), 0x04040a, (0.62 - day * 0.22) * (1 - up / 11), GAT.blob, 0, Math.abs(sx) < 2 ? sx : 0, Math.abs(sz) < 2 ? sz : 0);
+      Q.add(p.x, y + 0.13, p.z, r * (1 + up * 0.12), r * (1 + up * 0.12), 0x04040a, (0.64 - day * 0.26) * (1 - up / 11), GAT.blob, 0, Math.abs(sx) < 2 ? sx : 0, Math.abs(sz) < 2 ? sz : 0);
     };
-    if (!G.player.dead) shade(G.player.pos, 1.5);
-    for (const e of G.enemies.list) if (!e.dying && !(e.rise > 0) && near(e.pos, G.player.pos.x, G.player.pos.z) < 34) shade(e.pos, (e.T.radius || 0.5) * 3.2 * (e.scale || e.T.scale || 1));
+    if (!G.player.dead) shade(G.player.pos, 1.15);
+    for (const e of G.enemies.list) if (!e.dying && !(e.rise > 0) && near(e.pos, G.player.pos.x, G.player.pos.z) < 34) shade(e.pos, (e.T.radius || 0.5) * 2.7 * (e.scale || e.T.scale || 1));
     Q.end();
   }
 
@@ -500,14 +501,14 @@ export class Valley {
       Q.add(x, p.y + 5.2 * (1 - k) + 0.1, z, 0.26, 0.26, _c.setHex([0xb8641e, 0x9a4a18, 0xc89030, 0x6a5a28][i % 4]).multiplyScalar(0.3 + day * 0.7), 1, AT.leaf, T * 2.5 + o);
     }
     // smoke, thicker by day; the rain beats it down
-    const grey = _c.setRGB(0.05 + day * 0.34, 0.055 + day * 0.34, 0.09 + day * 0.35).clone();
+    const grey = _c.setRGB(0.045 + day * 0.15, 0.05 + day * 0.155, 0.08 + day * 0.17).clone();
     for (const [sx, sy, sz, k] of W.smokes) {
       const d = Math.hypot(sx - p.x, sz - p.z);
       if (d > 85) continue;
       const puffs = d < 45 ? 8 : 5;
       for (let i = 0; i < puffs; i++) {
-        const q = (T * 0.11 + i / puffs + sx * 0.37) % 1, size = (0.55 + q * 2.1) * (0.7 + k * 0.45), up = q * (6.5 - rain * 3) * (0.6 + k * 0.4);
-        Q.add(sx + q * q * (0.8 + wind * 6) + Math.sin(T * 0.9 + i * 2) * q * 0.5, sy + up, sz + q * q * wind * 2 + Math.cos(T * 0.7 + i) * q * 0.4, size, size, grey, 0.72 * (1 - q) * Math.min(1, q * 9), i % 2, (i % 4) * 1.57 + Math.sin(T * 0.4 + i) * 0.3);
+        const q = (T * 0.11 + i / puffs + sx * 0.37) % 1, size = (0.5 + q * 2) * (0.7 + k * 0.45) * Math.min(1, (1 - q) * 2.6), up = q * (6.5 - rain * 3) * (0.6 + k * 0.4);
+        Q.add(sx + q * q * (0.8 + wind * 6) + Math.sin(T * 0.9 + i * 2) * q * 0.5, sy + up, sz + q * q * wind * 2 + Math.cos(T * 0.7 + i) * q * 0.4, size, size, grey, (0.95 - q * 0.45) * Math.min(1, q * 12), i % 2, (i % 4) * 1.57 + Math.sin(T * 0.4 + i) * 0.3);
       }
     }
     Q.end();

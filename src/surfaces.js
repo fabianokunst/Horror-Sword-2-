@@ -169,14 +169,14 @@ const blades = (n, h0, h1, lean, wide, head) => (x, y, r, n2, c) => {
     const h = h0 + c(i * 3 + n) * (h1 - h0), k = y / h;
     if (k > 1) continue;
     const at = 3 + (i / (n - 1)) * 25 + (c(i * 5 + 1) - 0.5) * 3 + (c(i * 7 + 2) - 0.5) * lean * k * k, d = Math.abs(x - at);
-    if (head && k > 1 - head / h && d < head / 2) return [1.55, 1.55, 1.55];
+    if (head && k > 1 - head / h && d < head / 2) return [1.05, 1.05, 1.05];
     if (d < wide * (1 - k * 0.55)) best = 0.62 + k * 0.6 + (i % 3) * 0.1;
   }
-  return best == null ? [0, 0, 0, 0] : head ? [best * 0.32, best * 0.5, best * 0.25] : best;
+  return best == null ? [0, 0, 0, 0] : head ? [best * 0.12, best * 0.3, best * 0.12] : best;
 };
 Object.assign(PAINT, {
   tuft: blades(13, 13, 31, 16, 1.5),
-  bloom: blades(7, 15, 30, 8, 0.8, 5),
+  bloom: blades(6, 14, 30, 8, 0.7, 4),
   reed: blades(8, 20, 31, 7, 1.1),
   stalk: blades(6, 12, 30, 18, 0.7),
   // a fern: three arching fronds with their leaflets

@@ -87,8 +87,8 @@ const stars = (() => {
   return p;
 })();
 const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: dome.moonTex, fog: false, color: 0xe8ecff }));
-moon.scale.setScalar(46);
-const moonGlow = glowSprite(0x8090ff, 140, 0.35);
+moon.scale.setScalar(68);
+const moonGlow = glowSprite(0x8090ff, 140, 0.24);
 moonGlow.material = moonGlow.material.clone();
 moonGlow.material.fog = false;
 const sunDisc = glowSprite(0xffc080, 90, 0.9);
@@ -588,7 +588,7 @@ function updateSky(dt) {
   stars.material.opacity = 1 - smooth(-0.3, 0, elev);
   moon.position.copy(view.position).addScaledVector(moonDir, 420);
   moonGlow.position.copy(moon.position);
-  moon.material.color.copy(bloodMoon ? C.moonR : tmp.set(0xe8ecff));
+  moon.material.color.copy(bloodMoon ? C.moonR : tmp.set(0x96a0c4));
   moonGlow.material.color.copy(bloodMoon ? C.moonR : C.moonB);
   moon.material.opacity = moonGlow.material.opacity = 1 - dayAmt * 0.85;
   sunDisc.position.copy(view.position).addScaledVector(sunDir, 420);

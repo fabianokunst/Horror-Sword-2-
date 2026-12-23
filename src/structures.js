@@ -126,8 +126,8 @@ function house(s, x, z, ry, o = {}) {
   // boards at the eaves, a few tiles that slipped, moss on the shady side
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, len, 0.24, 0.1, P.beam, (sx * w) / 4, h + rh / 2 + 0.06, sz * (d / 2 + 0.44), { rz: -sx * slope });
   for (let i = 0; i < 4; i++) {
-    const sx = i % 2 ? 1 : -1, t = 0.25 + ((i * 7) % 5) * 0.13;
-    box(g, 0.62, 0.12, 0.7, i < 2 ? 0x4a5a3a : roof, (sx * w * t) / 1.05, h + rh * (1 - t * 1.9) + 0.25, d * (((i * 5) % 7) / 7 - 0.45), { rz: -sx * slope, ry: i < 2 ? 0 : 0.2, tex: i < 2 ? 'litter' : 'roof' });
+    const sx = i % 2 ? 1 : -1, t = 0.12 + ((i * 7) % 5) * 0.075; // from the ridge (0) to the eaves (0.5)
+    box(g, 0.62, 0.12, 0.7, i < 2 ? 0x4a5a3a : roof, sx * w * t, h + rh * (1 - t * 2) + 0.27, d * (((i * 5) % 7) / 7 - 0.45), { rz: -sx * slope, ry: i < 2 ? 0 : 0.2, tex: i < 2 ? 'litter' : 'roof' });
   }
   // the door in its frame, over a worn step
   box(g, 1.1, 2.1, 0.12, P.wood, 0, 1.05, d / 2 + 0.05);
