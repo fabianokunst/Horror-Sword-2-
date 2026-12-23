@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise2D } from 'simplex-noise';
-import { lambert, basic, canvasTexture, glowSprite } from './ps1.js';
+import { lambert, basic, canvasTexture, glowTexture } from './ps1.js';
+import { Quads } from './quads.js';
 import { mulberry32 } from './rng.js';
 import * as S from './structures.js';
 import { LimbBatch, deadTree } from './deadtree.js';
@@ -285,6 +286,12 @@ function addTree(B, obstacles, rnd, x, z, kind) {
   }
 }
 
+// a flame: it trembles, and now and then a draught nearly puts it out
+function flicker(l, time) {
+  const gust = Math.max(0, Math.sin(time * 0.9 + l.phase * 3) - 0.93) * 6;
+  return (0.82 + 0.18 * Math.sin(time * 13 + l.phase) * Math.sin(time * 7.3 + l.phase * 2)) * (1 - gust * (0.5 + 0.5 * Math.sin(time * 31)));
+}
+
 // ------------------------------------------------------------------ world
 export class World {
   constructor(scene) {
@@ -298,6 +305,11 @@ export class World {
     this.onCoffinDestroyed = null;
     this.siteTrees = [];
     this.sites = []; // every landmark (camcollide.js keeps the camera out of them)
+    this.halos = []; // small glows that light nothing (mushrooms)
+    this.smokes = []; // where smoke rises and where crows perch (valley.js)
+    this.perches = [];
+    this.glows = new Quads({ max: 160, map: glowTexture(), additive: true });
+    scene.add(this.glows.mesh);
     this.buildTerrain();
     this.buildSites();
     this.buildVegetation();
@@ -359,6 +371,8 @@ export class World {
     for (const o of site.obstacles) this.addObstacle(o);
     this.lights.push(...site.lights);
     this.siteTrees.push(...site.trees);
+    this.smokes.push(...site.smokes);
+    this.perches.push(...site.perches);
     return site;
   }
 
@@ -426,9 +440,7 @@ export class World {
             B.add('stem', mx, mh - 0.05, mz, 0, 1, st, 1);
             B.add(kind, mx, mh + st - 0.08, mz, 0, rr, rr * 0.8, rr);
           }
-          const g = glowSprite(kind === 'capCyan' ? 0x30e8ff : 0xff40c8, 2.6, 0.45);
-          g.position.set(x, heightAt(x, z) + 0.5, z);
-          this.scene.add(g);
+          this.halos.push({ x, y: heightAt(x, z) + 0.5, z, color: new THREE.Color(kind === 'capCyan' ? 0x30e8ff : 0xff40c8).multiplyScalar(0.6), glow: 2.6 });
         }
       }
     }
@@ -588,12 +600,18 @@ export class World {
   }
 
   updateLights(px, pz, time) {
-    const all = [];
+    const all = [], G = this.glows;
+    G.begin();
+    for (const h of this.halos) if (Math.hypot(h.x - px, h.z - pz) < 90) G.add(h.x, h.y, h.z, h.glow, h.glow, h.color, 0.75);
     for (const l of this.lights) {
       if (!l.power) continue;
       const d = Math.hypot(l.x - px, l.z - pz);
       if (d < 75) all.push({ l, d });
+      // the halo breathes with the flame
+      if (l.glow && d < 220) G.add(l.x, l.y, l.z, l.glow, l.glow, l.color, 0.75 * flicker(l, time));
+      else if (l.halo && d < 220) G.add(l.halo.x, l.halo.y, l.halo.z, l.halo.size, l.halo.size, l.color, 0.75 * flicker(l, time));
     }
+    G.end();
     all.sort((a, b) => a.d - b.d);
     this.visibleLights = all;
     for (let i = 0; i < this.pool.length; i++) {
@@ -602,8 +620,7 @@ export class World {
       const l = e.l;
       p.position.set(l.x, l.y, l.z);
       p.color.copy(l.color);
-      const flicker = 0.82 + 0.18 * Math.sin(time * 13 + l.phase) * Math.sin(time * 7.3 + l.phase * 2);
-      p.intensity = l.power * flicker * Math.min(1, (75 - e.d) / 20);
+      p.intensity = l.power * flicker(l, time) * Math.min(1, (75 - e.d) / 20);
     }
   }
 }

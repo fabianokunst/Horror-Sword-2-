@@ -46,29 +46,62 @@ export function group(parent, name, x = 0, y = 0, z = 0) {
   return g;
 }
 
+const _d = new THREE.Vector3();
+function isThin(m) {
+  if (m.userData.thin == null) {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const d = m.geometry.boundingBox.getSize(_d).multiply(m.scale).toArray().sort((a, b) => a - b);
+    m.userData.thin = m.userData.surf.o.thin || d[1] < 0.3 ? 1 : 0;
+  }
+  return m.userData.thin;
+}
+
+// A group marked loose is only a way to write a piece around its own origin: its parts join the mesh of whatever it
+// stands in, so it costs no draw call of its own ('glow': only its lit parts do).
+function dissolve(root) {
+  const loose = [];
+  root.traverse((o) => { if (o.userData.loose) loose.push(o); });
+  for (const g of loose.reverse()) {
+    g.updateMatrix();
+    for (const m of [...g.children]) {
+      if (!m.isMesh || (g.userData.loose === 'glow' && !m.userData.glow)) continue;
+      if (!m.userData.at) { m.updateMatrix(); m.userData.at = m.matrix.clone(); }
+      m.userData.at.premultiply(g.matrix);
+      g.parent.add(m);
+    }
+    if (!g.children.length) g.removeFromParent();
+  }
+}
+
 export function bake(root, solidMat = CHAR_MAT, glowMat = CHAR_GLOW, shadows = true, receive = false) {
+  dissolve(root);
   const holders = [];
   root.traverse((o) => { if (!o.isMesh) holders.push(o); });
   for (const g of holders) {
     const meshes = g.children.filter((c) => c.isMesh);
     if (!meshes.length) continue;
+    // parts too thin to hide anything go last, so that the camera can ignore them (camcollide.js reads `solid`)
+    if (g.name !== 'gate') meshes.sort((a, b) => isThin(a) - isThin(b));
+    let solid = 0;
     const buckets = { solid: [], glow: [] };
     for (const m of meshes) {
-      m.updateMatrix();
+      if (!m.userData.at) m.updateMatrix();
       const geo = m.geometry.clone();
       if ((m.userData.glow ? glowMat : solidMat).userData.surf) mapPart(geo, m.userData.surf.color, m.userData.surf.o, m.position);
-      geo.applyMatrix4(m.matrix);
+      geo.applyMatrix4(m.userData.at || m.matrix);
       const n = geo.attributes.position.count;
       const c = m.userData.color;
       const arr = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
       geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
       buckets[m.userData.glow ? 'glow' : 'solid'].push(geo);
+      if (!m.userData.glow && (g.name === 'gate' || !isThin(m))) solid += geo.index.count;
       g.remove(m);
     }
     for (const k of ['solid', 'glow']) {
       if (!buckets[k].length) continue;
       const mesh = new THREE.Mesh(mergeGeometries(buckets[k]), k === 'glow' ? glowMat : solidMat);
+      mesh.userData.solid = solid;
       mesh.castShadow = shadows && k === 'solid';
       mesh.receiveShadow = receive && k === 'solid';
       g.add(mesh);
