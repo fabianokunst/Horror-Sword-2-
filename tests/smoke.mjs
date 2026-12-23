@@ -109,6 +109,7 @@ async function startHunt(page, tap = false) {
   await page.waitForFunction(() => __hs.state() === 'play' && __hs.enemies.nav && __hs.enemies.nav.ready, WAIT);
   await page.evaluate(() => {
     const { enemies, player } = __hs;
+    __hs.G.calm = true; // no chance events
     enemies.spawn = () => null;
     enemies.reset();
     player.maxHp = player.hp = 1e6;
@@ -473,13 +474,54 @@ async function desktop(browser, url, errors) {
     check('a ghoul behind a house walks around it', chase.reached, chase);
   }
 
+  // a chapter's objectives: lighting the three bonfires of chapter I ends its first step; a held blow hits harder
+  const steps = await page.evaluate(() => new Promise((res) => {
+    const { campaign, quests, player, enemies } = __hs;
+    enemies.reset();
+    campaign.save.chapter = 0;
+    campaign.setupChapter(0);
+    const first = { kind: campaign.task.kind, left: quests.left.length };
+    let n = 0;
+    const tick = () => {
+      const s = quests.near(player.pos);
+      const step = campaign.save.step || 0;
+      if (step || ++n > 1500) return res({ first, step, left: quests.left.length, frames: n });
+      const open = quests.nearest(player.pos);
+      if (open && Math.hypot(open.x - player.pos.x, open.z - player.pos.z) > 2.4) { player.pos.set(open.x + 1.8, player.pos.y, open.z); player.vel.set(0, 0, 0); }
+      else if (s && !s.off) s.use();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  check('chapter objectives: lighting the bonfires moves the chapter on', steps.first.kind === 'sites' && steps.first.left === 3 && steps.step === 1, steps);
+  // the experience may have opened the level-up: take its first perk, as a player would
+  for (let i = 0; i < 40 && (await page.evaluate(() => __hs.state() === 'levelup')); i++) {
+    await page.keyboard.press('Digit1');
+    await frames(page, 2);
+  }
+  const heavy = await page.evaluate(() => new Promise((res) => {
+    const { player, input } = __hs, prev = player.onSwing, dmg = {};
+    Object.assign(player, { stamina: 100, stun: 0, roll: null, attack: null, counter: 0 });
+    player.onSwing = (c, def) => { dmg[def.by || 'sword'] ??= def.dmg; prev(c, def); };
+    player.tryAttack(player.facing);
+    let n = 0, held = 0;
+    const tick = () => {
+      player.stamina = 100;
+      if (!player.attack && dmg.sword && !dmg.heavy) { if (++held === 1) input.press('Heavy'); else if (held === 40) input.release('Heavy'); }
+      if (dmg.heavy || ++n > 600) { player.onSwing = prev; return res({ ...dmg, frames: n }); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  check('held blow: stronger than a click', heavy.heavy > heavy.sword * 1.3, heavy);
+
   // guidance: in the mill chapter the route follows the roads over the bridge, the objective marker shows
   // on screen, M opens the valley map (the hunt waits, the sheet gets painted) and M closes it
   const guide = await page.evaluate(() => new Promise((res) => {
     const { campaign, player, enemies } = __hs;
     enemies.reset();
     campaign.save.chapter = 2;
-    campaign.setupChapter();
+    campaign.setupChapter(1); // the chapter's second step: the coffin in the mill
     player.pos.set(0, player.pos.y, 120);
     let n = 0;
     const tick = () => {
@@ -628,7 +670,7 @@ async function gamepad(browser, url, errors) {
   check('controller: A starts the hunt', started);
   if (!started) return page.close();
   await page.waitForFunction(() => __hs.enemies.nav && __hs.enemies.nav.ready, WAIT);
-  await page.evaluate(() => { __hs.enemies.spawn = () => null; __hs.enemies.reset(); __hs.player.maxHp = __hs.player.hp = 1e6; });
+  await page.evaluate(() => { __hs.G.calm = true; __hs.enemies.spawn = () => null; __hs.enemies.reset(); __hs.player.maxHp = __hs.player.hp = 1e6; });
   const yaw0 = await page.evaluate(() => __hs.cam());
   await page.evaluate(() => { __pad.axes[2] = 1; });
   await frames(page, 8);
@@ -696,7 +738,8 @@ async function touch(browser, url, errors) {
 }
 
 const deadline = setTimeout(() => { console.error('FAIL  smoke test took longer than 12 minutes'); process.exit(1); }, 12 * 60000);
-let server, prodServer, browser;
+let server, prodServer;
+const browsers = [];
 const errors = [];
 const PROD = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-smoke-prod-'));
 try {
@@ -708,20 +751,31 @@ try {
   server = await serve(OUT);
   prodServer = await serve(PROD);
   const url = `http://127.0.0.1:${server.address().port}/`;
-  browser = await puppeteer.launch({
-    executablePath: exe, headless: true, pipe: true,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
-  });
-  await desktop(browser, url, errors);
-  await gamepad(browser, url, errors);
-  await english(browser, url, errors);
-  await touch(browser, url, errors);
-  await offline(browser, `http://127.0.0.1:${prodServer.address().port}/`, PROD, errors);
+  // two independent halves at the same time, each in a browser of its own (and so with its own localStorage)
+  const launch = async () => {
+    const b = await puppeteer.launch({
+      executablePath: exe, headless: true, pipe: true,
+      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
+    });
+    browsers.push(b);
+    return b;
+  };
+  const halves = [
+    async (b) => { await desktop(b, url, errors); },
+    async (b) => {
+      await gamepad(b, url, errors);
+      await english(b, url, errors);
+      await touch(b, url, errors);
+      await offline(b, `http://127.0.0.1:${prodServer.address().port}/`, PROD, errors);
+    },
+  ];
+  const ends = await Promise.allSettled(halves.map(async (run) => run(await launch())));
+  for (const r of ends) if (r.status === 'rejected') check('smoke test ran to the end', false, r.reason.stack || String(r.reason));
 } catch (e) {
   check('smoke test ran to the end', false, e.stack || String(e));
 } finally {
   check('no page errors', errors.length === 0, errors.length ? errors.slice(0, 5) : '');
-  await browser?.close().catch(() => {});
+  await Promise.all(browsers.map((b) => b.close().catch(() => {})));
   server?.close();
   prodServer?.close();
   fs.rmSync(OUT, { recursive: true, force: true });

@@ -9,7 +9,6 @@ import './worldmap.css';
 const V = { x0: -232, x1: 232, z0: -270, z1: 208 }; // world rectangle on the sheet (mountain ring included)
 const VW = V.x1 - V.x0, VH = V.z1 - V.z0;
 const STEP = 2; // metres per sample of the painted relief
-const GRACE = 350; // ms: the tap that opened the map must not close it
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (c, d, t) => { c[0] += (d[0] - c[0]) * t; c[1] += (d[1] - c[1]) * t; c[2] += (d[2] - c[2]) * t; };
@@ -237,7 +236,10 @@ export class WorldMap {
     this.size = 0;
     this.openAt = 0;
     this.tapped = false;
-    el.addEventListener('click', () => { if (performance.now() - this.openAt > GRACE) this.tapped = true; });
+    // the tap that opened the map must not close it, however long the sheet takes to paint: only one that began here does
+    this.pressed = false;
+    el.addEventListener('pointerdown', () => { this.pressed = true; });
+    el.addEventListener('click', () => { if (this.pressed) this.tapped = true; });
     addEventListener('resize', () => (this.size = 0));
     // paint the relief while the game is idle, so the first open does not stall
     (window.requestIdleCallback || setTimeout)(() => (relief ??= paintRelief()), { timeout: 4000 });
@@ -252,7 +254,7 @@ export class WorldMap {
     document.getElementById('wmHint').textContent = text.hint;
     this.el.classList.remove('hidden');
     this.openAt = performance.now();
-    this.tapped = false;
+    this.tapped = this.pressed = false;
     this.size = 0;
   }
 

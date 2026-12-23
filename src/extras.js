@@ -11,6 +11,20 @@
 // G carries the game: scene, world, enemies, player, hud, fx, inv, campaign, blade, interact, input, bus, hazards,
 // texts, quests, spawner, streak, save (the current one), calm (true in the tests: start nothing by chance), openPanel(panel)
 // and the time of day (night, isNight, dayAmt, dayT). A panel is { open(), handle(input) → false once closed, close() }.
-export function buildExtras() {
-  return [];
+// G.relics, G.story, G.crypt, G.weather and G.valley are the systems themselves, for those that deal with each other.
+import { registerBestiary } from './bestiary/index.js';
+import { Weather } from './weather.js';
+import { Valley } from './valley.js';
+import { Relics } from './relics.js';
+import { Crypt } from './crypt.js';
+import { Story } from './story/index.js';
+
+export function buildExtras(G) {
+  registerBestiary(G);
+  G.weather = new Weather(G);
+  G.valley = new Valley(G);
+  G.relics = new Relics(G);
+  G.crypt = new Crypt(G);
+  G.story = new Story(G);
+  return [G.weather, G.valley, G.relics, G.crypt, G.story];
 }
