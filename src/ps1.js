@@ -18,6 +18,63 @@ const U = {
   uTexDown: { value: 1 },
 };
 
+// Tiles from the array texture of surfaces.js: material.userData.surf = { tex, ground }. Buildings carry the layer (and
+// how much it warps) in `aSurf`; the terrain carries the weight of each kind of ground, and every texel picks one of
+// them by chance in that proportion, so grass frays into the road in crisp pixels instead of blending into a smear.
+const SURF_VS = /* glsl */ `
+varying vec2 vSfUv;
+varying vec3 vSfAff;
+#ifdef HS_GROUND
+attribute vec4 aGround;
+attribute vec4 aGround2;
+varying vec4 vGround;
+varying vec4 vGround2;
+#else
+attribute vec2 aSurf;
+varying vec2 vSurf;
+#endif
+`;
+const SURF_FS = /* glsl */ `
+precision highp sampler2DArray;
+uniform sampler2DArray uSurf;
+varying vec2 vSfUv;
+varying vec3 vSfAff;
+#ifdef HS_GROUND
+varying vec4 vGround;
+varying vec4 vGround2;
+#else
+varying vec2 vSurf;
+#endif
+vec4 hsSurface() {
+  #ifdef HS_GROUND
+    vec2 p = mix(vSfUv, vSfAff.xy / vSfAff.z, uAffine * 0.6);
+  #else
+    vec2 p = mix(vSfUv, vSfAff.xy / vSfAff.z, uAffine * vSurf.y);
+  #endif
+  if (uTexDown > 1.0) p = (floor(p * uMapSize / uTexDown) * uTexDown + 0.5) / uMapSize;
+  #ifdef HS_GROUND
+    vec3 h3 = fract(vec3(floor(p * uMapSize * 0.5).xyx) * 0.1031);
+    h3 += dot(h3, h3.yzx + 33.33);
+    float h = fract((h3.x + h3.y) * h3.z), layer = HS_GRASS;
+    float a = vGround.x;
+    if (h < a) layer = HS_DIRT;
+    else if (h < (a += vGround.y)) layer = HS_COBBLE;
+    else if (h < (a += vGround.z)) layer = HS_ROCK;
+    else if (h < (a += vGround.w)) layer = HS_ASH;
+    else if (h < (a += vGround2.x)) layer = HS_SNOW;
+    else if (h < (a += vGround2.y)) layer = HS_MUD;
+    else if (h < (a += vGround2.z)) layer = HS_LITTER;
+    else if (h < (a += vGround2.w)) layer = HS_HEATHER;
+  #else
+    float layer = floor(vSurf.x + 0.5);
+  #endif
+  // without mipmaps (they would blur the pixels) a busy tile sparkles far away: it fades into its mean, which is 1
+  float far = smoothstep(20.0, 70.0, 1.0 / gl_FragCoord.w);
+  vec4 t = texture(uSurf, vec3(p, layer));
+  return vec4(mix(t.rgb * 1.594, vec3(1.0), far * 0.85), t.a);
+}
+`;
+
 const VS_HEAD = /* glsl */ `
 uniform vec2 uSnap;
 #ifdef USE_MAP
@@ -56,6 +113,18 @@ function patchShader(shader, material, selfLit, snapVerts) {
     #endif`
   );
   shader.fragmentShader = FS_HEAD + shader.fragmentShader.replace('#include <map_fragment>', MAP_FRAGMENT);
+  const surf = material.userData.surf;
+  if (surf) {
+    shader.uniforms.uSurf = { value: surf.tex };
+    shader.uniforms.uMapSize.value.set(surf.tex.image.width, surf.tex.image.height);
+    const defs = surf.ground ? '#define HS_GROUND\n' + Object.entries(surf.ground).map(([k, v]) => `#define HS_${k.toUpperCase()} ${v.toFixed(1)}\n`).join('') : '';
+    shader.vertexShader = defs + SURF_VS + shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+      vSfUv = uv;
+      vSfAff = vec3(uv * gl_Position.w, gl_Position.w);
+      ${surf.ground ? 'vGround = aGround; vGround2 = aGround2;' : 'vSurf = aSurf;'}`);
+    shader.fragmentShader = defs + shader.fragmentShader.replace('void main() {', SURF_FS + 'void main() {')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  vec4 hsS = hsSurface();\n' + (surf.cut ? '  if (hsS.a < 0.5) discard;\n' : '') + '  diffuseColor.rgb *= hsS.rgb;');
+  }
   // "baked" self-illumination so characters stay readable and colorful in the dark
   if (selfLit) shader.fragmentShader = shader.fragmentShader.replace(
     '#include <emissivemap_fragment>',
@@ -66,7 +135,7 @@ function patchShader(shader, material, selfLit, snapVerts) {
 
 export function ps1(material, selfLit = 0, snapVerts = true) {
   material.onBeforeCompile = (shader) => patchShader(shader, material, selfLit, snapVerts);
-  material.customProgramCacheKey = () => 'ps1:' + selfLit + ':' + snapVerts;
+  material.customProgramCacheKey = () => 'ps1:' + selfLit + ':' + snapVerts + ':' + (material.userData.surf ? (material.userData.surf.ground ? 'ground' : material.userData.surf.cut ? 'cut' : 'surf') : '');
   MATS.add(material);
   if (material.flatShading) {
     FACETED.add(material);
@@ -152,6 +221,20 @@ export function glowTexture() {
   g.fillRect(0, 0, 64, 64);
   glowTex = new THREE.CanvasTexture(c);
   return glowTex;
+}
+
+// the halo of a lamp in the mist, in a few rings like everything drawn with too few colors
+let haloTex = null;
+export function haloTexture() {
+  return (haloTex ??= canvasTexture(32, (g, s) => {
+    const img = g.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const d = Math.hypot(x - 15.5, y - 15.5) / 16, v = Math.max(0, 1 - d) ** 3.4;
+      const dith = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]][y & 3][x & 3] / 16;
+      img.data.set([255, 255, 255, (Math.floor(v * 14 + dith) / 14) * 235], (y * s + x) * 4);
+    }
+    g.putImageData(img, 0, 0);
+  }));
 }
 
 const spriteMats = new Map();

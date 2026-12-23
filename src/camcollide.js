@@ -15,9 +15,17 @@ const RAY_MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
 // Splits a geometry into index-only pieces by cell (in its own local space, so moving meshes still work).
 // Each piece shares the position buffer and carries its own bounds, which Mesh.raycast tests first.
-function chunks(geo) {
+// solid: how many of its indices count (what comes after is too thin to hide anything, see bake in models.js).
+function chunks(geo, solid) {
   const pos = geo.attributes.position;
-  const idx = geo.index ? geo.index.array : null;
+  let idx = geo.index ? geo.index.array : null;
+  if (idx && solid < idx.length) {
+    if (!solid) return [];
+    const cut = new THREE.BufferGeometry();
+    cut.setAttribute('position', pos);
+    cut.setIndex(new THREE.BufferAttribute((idx = idx.slice(0, solid)), 1));
+    geo = cut;
+  }
   const tris = idx ? idx.length / 3 : pos.count / 3;
   if (tris <= SMALL) {
     if (!geo.boundingSphere) geo.computeBoundingSphere(); // near() reads it before Mesh.raycast would
@@ -55,7 +63,7 @@ export class CameraCollider {
       site.root.updateMatrixWorld(true);
       site.root.traverse((o) => {
         if (!o.isMesh || o.material.isMeshBasicMaterial) return;
-        for (const geo of chunks(o.geometry)) {
+        for (const geo of chunks(o.geometry, o.userData.solid ?? Infinity)) {
           const p = new THREE.Mesh(geo, RAY_MAT);
           // share the live matrix, so the lifting gate and the turning mill blades stay in sync
           p.matrixWorld = o.matrixWorld;

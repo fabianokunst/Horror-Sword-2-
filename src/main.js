@@ -2,8 +2,9 @@
 import '@fontsource/pirata-one';
 import '@fontsource/vt323';
 import * as THREE from 'three';
-import { RetroRenderer, lambert, glowSprite, pixelTexture } from './ps1.js';
+import { RetroRenderer, lambert, glowSprite } from './ps1.js';
 import { MIST } from './fog.js';
+import { SkyDome } from './sky.js';
 import { World, heightAt, groundAt, WATER, findSpawn, CASTLE } from './world.js';
 import { Bus } from './bus.js';
 import { Player } from './player.js';
@@ -65,53 +66,67 @@ Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, n
 sun.shadow.bias = -0.0008;
 scene.add(sun, sun.target);
 
-// sky dome objects: stars, moon, sun disc
+// sky dome objects: stars, moon, sun disc; the gradient and the clouds are in sky.js
+const dome = new SkyDome(scene);
 const stars = (() => {
-  const N = 900, arr = new Float32Array(N * 3);
+  const N = 900, arr = new Float32Array(N * 3), tone = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
     const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
     arr.set([Math.cos(a) * r * 500, Math.abs(u) * 500, Math.sin(a) * r * 500], i * 3);
+    // most are faint, a few bright, some bluish, some red
+    const b = 0.16 + Math.random() ** 5 * 1.5, k = Math.random();
+    tone.set(k < 0.15 ? [b, b * 0.7, b * 0.55] : k < 0.45 ? [b * 0.7, b * 0.8, b * 1.2] : [b, b, b], i * 3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, sizeAttenuation: false, fog: false, transparent: true }));
+  g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 1.5, sizeAttenuation: false, fog: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   p.frustumCulled = false;
+  p.renderOrder = -6;
   scene.add(p);
   return p;
 })();
-const moonTex = (() => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
-  g.fillStyle = '#fff';
-  g.beginPath(); g.arc(16, 16, 15, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(120,120,150,0.5)';
-  for (const [x, y, r] of [[11, 12, 4], [20, 19, 3], [18, 9, 2], [10, 21, 2]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-  return pixelTexture(new THREE.CanvasTexture(c));
-})();
-const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, fog: false, color: 0xe8ecff }));
-moon.scale.setScalar(38);
-const moonGlow = glowSprite(0x8090ff, 140, 0.35);
+const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: dome.moonTex, fog: false, color: 0xe8ecff }));
+moon.scale.setScalar(68);
+const moonGlow = glowSprite(0x8090ff, 140, 0.24);
 moonGlow.material = moonGlow.material.clone();
 moonGlow.material.fog = false;
 const sunDisc = glowSprite(0xffc080, 90, 0.9);
 sunDisc.material = sunDisc.material.clone();
 sunDisc.material.fog = false;
+for (const [i, s] of [moonGlow, sunDisc, moon].entries()) {
+  s.material.depthWrite = false;
+  s.renderOrder = -5.9 + i * 0.1;
+}
 scene.add(moon, moonGlow, sunDisc);
 
 // water: the waves are computed in the vertex shader (chained after the PS1 patch), so the CPU only
 // moves the sheet along with the hunter and advances the clock
 const waterTime = { value: 0 };
-const waterMat = lambert(0x1a4a66, { transparent: true, opacity: 0.8 });
+const waterLight = { value: new THREE.Color() }, waterSun = { value: new THREE.Vector3(0, 1, 0) };
+const waterMat = lambert(0x1c4c66, { transparent: true, opacity: 0.84 });
 const ps1Patch = waterMat.onBeforeCompile;
 waterMat.onBeforeCompile = (shader, r) => {
   ps1Patch(shader, r);
   shader.uniforms.uWaterTime = waterTime;
-  shader.vertexShader = 'uniform float uWaterTime;\n' + shader.vertexShader.replace(
+  Object.assign(shader.uniforms, { uWaterLight: waterLight, uWaterSun: waterSun });
+  shader.vertexShader = 'uniform float uWaterTime;\nvarying vec3 vHsWave;\n' + shader.vertexShader.replace(
     '#include <begin_vertex>',
     `#include <begin_vertex>
     vec3 hsWave = (modelMatrix * vec4(transformed, 1.0)).xyz;
-    transformed.y += sin(hsWave.x * 0.3 + uWaterTime * 1.5) * 0.1 + cos(hsWave.z * 0.25 + uWaterTime * 1.1) * 0.1;`
+    transformed.y += sin(hsWave.x * 0.3 + uWaterTime * 1.5) * 0.1 + cos(hsWave.z * 0.25 + uWaterTime * 1.1) * 0.1;
+    vHsWave = hsWave;`
+  );
+  shader.fragmentShader = 'uniform float uWaterTime;\nuniform vec3 uWaterLight, uWaterSun;\nvarying vec3 vHsWave;\n' + shader.fragmentShader.replace(
+    '#include <fog_fragment>',
+    `vec2 hsW = floor(vHsWave.xz * 4.0) / 4.0;
+    float hsR = sin(hsW.x * 0.8 + hsW.y * 2.3 + uWaterTime * 1.1) * sin(hsW.x * 2.1 - hsW.y * 1.3 - uWaterTime * 0.8) + 0.5 * sin(hsW.x * 5.1 + hsW.y * 3.7 + uWaterTime * 1.7);
+    vec3 hsV = normalize(vHsWave - cameraPosition);
+    vec3 hsM = normalize(vec3(hsV.x + hsR * 0.07, -hsV.y, hsV.z + hsR * 0.05));
+    float hsG = max(dot(hsM, uWaterSun), 0.0);
+    gl_FragColor.rgb *= 0.86 + 0.14 * floor(hsR * 2.0 + 0.5);
+    gl_FragColor.rgb += uWaterLight * (step(0.95, hsR) * 0.35 + step(0.35, hsR + pow(hsG, 24.0) * 1.6 - 0.3) * pow(hsG, 10.0) * 1.1);
+    #include <fog_fragment>`
   );
 };
 waterMat.customProgramCacheKey = () => 'ps1-water';
@@ -517,13 +532,13 @@ resize();
 // ------------------------------------------------------------------ sky / time of day
 const C = {
   night: new THREE.Color(0x0b0d22), blood: new THREE.Color(0x2c0612), day: new THREE.Color(0x8494a6),
-  dusk: new THREE.Color(0xc8503a), sunW: new THREE.Color(0xffe0c0), sunO: new THREE.Color(0xff7040),
+  dusk: new THREE.Color(0x8c4a3e), sunW: new THREE.Color(0xffe0c0), sunO: new THREE.Color(0xff7040),
   moonB: new THREE.Color(0x8090ff), moonR: new THREE.Color(0xff4040),
 };
 const sky = new THREE.Color(), tmp = new THREE.Color();
 const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
 // what the systems around the core may still change in this frame's sky (weather, omens)
-const env = { sky, fog: scene.fog, mist: MIST, sun, hemi, stars, moon, moonGlow, tint: retro.material.uniforms.uTint.value, dayAmt: 1, isNight: false, blood: false, dt: 0 };
+const env = { sky, fog: scene.fog, mist: MIST, sun, hemi, stars, moon, moonGlow, tint: retro.material.uniforms.uTint.value, dome, dayAmt: 1, isNight: false, blood: false, dt: 0 };
 
 function updateSky(dt) {
   const ang = dayT * Math.PI * 2;
@@ -574,10 +589,10 @@ function updateSky(dt) {
   hemi.color.copy(bloodMoon ? tmp.set(0x602030) : tmp.set(0x3a4a90)).lerp(C.day, dayAmt);
 
   stars.position.copy(view.position);
-  stars.material.opacity = 1 - dayAmt;
+  stars.material.opacity = 1 - smooth(-0.3, 0, elev);
   moon.position.copy(view.position).addScaledVector(moonDir, 420);
   moonGlow.position.copy(moon.position);
-  moon.material.color.copy(bloodMoon ? C.moonR : tmp.set(0xe8ecff));
+  moon.material.color.copy(bloodMoon ? C.moonR : tmp.set(0x96a0c4));
   moonGlow.material.color.copy(bloodMoon ? C.moonR : C.moonB);
   moon.material.opacity = moonGlow.material.opacity = 1 - dayAmt * 0.85;
   sunDisc.position.copy(view.position).addScaledVector(sunDir, 420);
@@ -588,6 +603,7 @@ function updateSky(dt) {
   for (const x of extras) x.sky?.(env);
   scene.background.copy(sky);
   scene.fog.color.copy(sky);
+  dome.update({ horizon: sky, day: dayAmt, dusk, blood: bloodMoon && dayAmt < 0.5, sunDir, night, dt, view, hide: G.crypt.inside });
   return isNight;
 }
 
@@ -596,6 +612,8 @@ function updateWater(time) {
   water.position.set(Math.round(player.pos.x / 5) * 5, WATER, Math.round(player.pos.z / 5) * 5);
   waterTime.value = time;
   water.visible = !G.crypt.inside;
+  waterLight.value.copy(sun.color).multiplyScalar(0.12 + sun.intensity * 0.3);
+  waterSun.value.copy(sun.position).sub(sun.target.position).normalize();
 }
 
 // ------------------------------------------------------------------ audio derived from game state

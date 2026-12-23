@@ -141,6 +141,7 @@ export class Effects {
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     this.fireflies.frustumCulled = false;
+    this.fireflyK = 1; // fewer in the rain or by the castle (valley.js)
     scene.add(this.fireflies);
   }
 
@@ -257,6 +258,7 @@ export class Effects {
       arr[i + 2] = wz + Math.cos(time * 0.6 + i) * 0.8;
     }
     this.fireflies.geometry.attributes.position.needsUpdate = true;
-    this.fireflies.material.opacity = nightAmt * (0.6 + 0.4 * Math.sin(time * 3));
+    this.fireflies.material.opacity = nightAmt * (0.6 + 0.4 * Math.sin(time * 3)) * this.fireflyK;
+    this.fireflies.visible = this.fireflies.material.opacity > 0.01;
   }
 }
