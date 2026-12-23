@@ -455,7 +455,11 @@ export function animateCreature(e, dt, time, o) {
 
   P.zero();
   if (act === 'die') {
-    if (T.fly) {
+    if (T.ownDeath) {
+      s.k = clamp01(e.dying / 1.4);
+      s.flat = 0;
+      KINDS[e.type](e, a, q, s, dt, time);
+    } else if (T.fly) {
       // flyers tumble out of the air (enemies.js drops them), limp
       a.dieSpin += dt * (e.type === 'bat' ? 14 : 4);
       q.spin.z = a.dieSpin;

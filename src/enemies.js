@@ -29,14 +29,19 @@ export const TYPES = {
 // A creature from another module. T: its line in TYPES, which besides the fields above may have
 //   tough: true (with `poise`, default 6): shrugs off ordinary blows until its poise breaks;  digs;  loot: drop odds;
 //   like: the kind whose animation it shares when it has none of its own;  gait: steps per metre in its walk cycle;
-//   onSpawn(e, en);  onHit(e, info, en): before a blow counts, may change info.dmg or return false to block it;
-//   onStrike(e, en, player): its blow landed;  onDie(e, en);
+//   turn: how fast it can turn around, in rad/s (left out: at once), so its back can be reached;
+//   rare: seconds between two of them on their own (spawner.js);  title: its name;  tip: said the first time it is met;
+//   wings: arrives from the sky although it also walks;  ownDeath: its animation plays its death too (s.act 'die');
+//   onSpawn(e, en, o): o as in spawnAt;  onHit(e, info, en): before a blow counts, may change info.dmg or return false
+//   to block it;  onFall(e, en): about to die, true to cheat death;  onStrike(e, en, player): its blow landed;
+//   onDie(e, en);  tick(e, dt, en): every frame, whatever happens to it (stunned, frozen, dying);
 //   think(e, dt, c): its own mind, called every frame it is free to act. c: { en, player, world, dist, dx, dz, free
 //     (an attack turn is available), night, time, mx, mz, speed, waiting, face }. Return true after setting the way
 //     to walk (mx, mz, speed; en.chase(e, c) fills them in) to replace the common mind for this frame, false to
 //     let it go on (walk up to the hunter, wait for a turn, strike).
 //   A move of its own is e.move = { id, t: 0, dur, tell }: think() advances t and clears it; the body plays it as
 //     s.act = id (creatureanim.js), the eyes glint until `tell` seconds, and a stun or a broken poise cancels it.
+//   Fields of e for them: aloft (passes over walls; its height is e.leapY), gone (leaves without dying).
 // models: { name: () => Rig.build() };  anim: see registerKind;  voice: see registerVoice.
 export function registerCreature(type, T, { models = {}, anim, voice } = {}) {
   TYPES[type] = T;
@@ -122,6 +127,7 @@ export class Enemies {
     this.bus = null; // main.js: game events (bus.js)
     this.hazards = null; // main.js: marked areas and pools (hazards.js)
     this.spawner = new Spawner(this);
+    this.ticks = []; // (dt) => every frame before the creatures move, in their time (src/bestiary/)
     this.dealt = []; // (e, by) => damage multiplier, one per system that adds to the hunter's blows (relics.js)
     this.onDamage = null; // (e, dmg, by, strong) — main.js: floating numbers
     this.onText = null; // (e, text, color) — a word over a creature
@@ -251,7 +257,7 @@ export class Enemies {
       this.fx.burst(e.pos.clone().setY(e.pos.y + 1), 0x8a2ad0, 24, { speed: 3, up: 2, gravity: 1, life: 0.8, size: 0.2 });
       e.cd = 0.6;
     } else if (o.arrive === 'sky' && T.fly) e.pos.y += 14;
-    T.onSpawn?.(e, this);
+    T.onSpawn?.(e, this, o);
     return e;
   }
 
@@ -370,6 +376,7 @@ export class Enemies {
   }
 
   kill(e) {
+    if (e.T.onFall?.(e, this)) return;
     e.dying = 0.001;
     e.move = null;
     e.rise = 0;
@@ -654,6 +661,7 @@ export class Enemies {
     this.spawner.update(dt, player, nightAmt, S);
     this.hazards?.update(dt);
     Object.assign(this.ctx, { player, world, time, night: nightAmt });
+    for (const f of this.ticks) f(dt);
 
     // separation between creatures
     const L = this.list;
@@ -788,10 +796,11 @@ export class Enemies {
   updateOne(e, dt, player, dayAmt, time, world) {
     const T = e.T, m = e.m, pos = e.pos;
     const sc = T.scale || 1;
+    if (e.gone) return true;
     if (e.dying) {
       e.glint.visible = false;
       e.dying += dt;
-      if (T.fly) pos.y = Math.max(groundAt(pos.x, pos.z), pos.y - dt * 8);
+      if (T.fly || e.leapY > 0) pos.y = Math.max(groundAt(pos.x, pos.z), pos.y - dt * 8);
       if (e.dying > 0.9) pos.y -= dt * 1.5; // lies on the ground a moment, then sinks into it
       m.root.position.copy(pos);
       animateCreature(e, dt, time, ANIM);
@@ -1061,7 +1070,7 @@ export class Enemies {
     const kd = Math.exp(-8 * dt);
     e.kx *= kd;
     e.kz *= kd;
-    if (!T.fly) world.collide(pos, T.radius * 0.8);
+    if (!T.fly && !e.aloft) world.collide(pos, T.radius * 0.8);
 
     const g = groundAt(pos.x, pos.z);
     if (T.fly) {
@@ -1084,7 +1093,11 @@ export class Enemies {
 
     // --- animation (walking around an obstacle: face the way it walks, not the hunter through the wall)
     const target = c.face ?? (e.pathing ? Math.atan2(mx, mz) : Math.atan2(dx, dz));
-    e.facing = lerpAngle(e.facing, target, 1 - Math.exp(-10 * dt));
+    if (T.turn) {
+      // a slow turner can be walked around; stunned, it doesn't turn at all
+      const d = Math.atan2(Math.sin(target - e.facing), Math.cos(target - e.facing)), most = e.stun > 0 ? 0 : T.turn * dt;
+      e.facing += Math.max(-most, Math.min(most, d));
+    } else e.facing = lerpAngle(e.facing, target, 1 - Math.exp(-10 * dt));
     m.root.rotation.y = e.facing;
     ANIM.wait = waiting;
     ANIM.W = W;
