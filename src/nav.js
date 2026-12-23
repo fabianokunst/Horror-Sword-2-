@@ -89,10 +89,15 @@ export class NavGrid {
   // creature has lost sight of the hunter, so open fields never pay for it.
   solve() {
     const t0 = performance.now();
-    const B = this.blocked, D = this.dist;
+    this.spread(this.dist, this.cell(this.px, this.pz));
+    this.solved = true;
+    this.msSolve = performance.now() - t0;
+  }
+
+  // walking distances from cell `s` to every other, written to D; with a `goal`, only until that cell is reached
+  spread(D, s, goal = -1) {
+    const B = this.blocked, Q = this.buckets;
     D.fill(INF);
-    const s = this.cell(this.px, this.pz);
-    const Q = this.buckets;
     for (const q of Q) q.length = 0;
     D[s] = 0;
     Q[0].push(s);
@@ -103,6 +108,7 @@ export class NavGrid {
         const c = q.pop();
         count--;
         if (D[c] !== cur) continue; // superseded by a shorter path
+        if (c === goal) return;
         const ci = c % N, cj = (c - ci) / N;
         for (let k = 0; k < 8; k++) {
           const di = DI[k], dj = DJ[k], ni = ci + di, nj = cj + dj;
@@ -119,8 +125,51 @@ export class NavGrid {
         }
       }
     }
-    this.solved = true;
-    this.msSolve = performance.now() - t0;
+  }
+
+  // the free cell closest to (x, z), up to 3 m away, or -1
+  free(x, z) {
+    let best = -1, bd = Infinity;
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+      const c = this.cell(x + i, z + j), d = i * i + j * j;
+      if (c >= 0 && !this.blocked[c] && d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  // The way on foot from a to b ({x, z}) around walls and houses, as corner points, both ends included. null when
+  // one of them is outside the window, or there is no way.
+  way(a, b) {
+    const from = this.free(a.x, a.z), to = this.free(b.x, b.z);
+    if (!this.ready || from < 0 || to < 0) return null;
+    const D = (this.dist2 ??= new Uint16Array(N * N)), B = this.blocked;
+    this.spread(D, to, from);
+    if (D[from] === INF) return null;
+    const cells = [];
+    for (let c = from; c !== to;) {
+      const ci = c % N, cj = (c - ci) / N;
+      let bn = -1;
+      for (let k = 0; k < 8; k++) {
+        const ni = ci + DI[k], nj = cj + DJ[k], n = nj * N + ni;
+        if (ni < 0 || nj < 0 || ni >= N || nj >= N || B[n] || (k > 3 && (B[cj * N + ni] || B[nj * N + ci]))) continue;
+        if (D[n] < (bn < 0 ? D[c] : D[bn])) bn = n;
+      }
+      if (bn < 0) return null;
+      c = bn;
+      cells.push({ x: this.x0 + (c % N) + 0.5, z: this.z0 + Math.floor(c / N) + 0.5 });
+    }
+    // only the corners: from each point, straight to the last one in sight
+    const out = [a];
+    for (let i = 0; i < cells.length - 1;) {
+      const p = out[out.length - 1];
+      let j = i;
+      while (j + 1 < cells.length && this.los(p.x, p.z, cells[j + 1].x, cells[j + 1].z)) j++;
+      if (j >= cells.length - 1) break;
+      out.push(cells[j]);
+      i = j + 1;
+    }
+    out.push(b);
+    return out;
   }
 
   // The straight line from a to b crosses no blocked cell (ends excluded: the bodies stand next to walls).

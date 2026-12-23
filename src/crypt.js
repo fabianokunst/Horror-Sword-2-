@@ -812,7 +812,6 @@ export class Crypt {
     if (!this.built) return;
     const G = this.G;
     this.root.visible = this.inside;
-    G.fx.fireflies.visible = !this.inside;
     if (!this.inside) {
       if (this.lamp.power) { this.lamp.power = 0; for (const l of this.lights) l.power = l.k = 0; }
       return;

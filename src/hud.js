@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { PLACES, groundAt } from './world.js';
 import { paintSheet, SHEET } from './worldmap.js';
-import { route } from './route.js';
+import { route, walkable } from './route.js';
 import './campaign.css';
 import './extras.css';
 import { L } from './i18n.js';
@@ -223,7 +223,7 @@ export class Hud {
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     const low = player.hp < player.maxHp * 0.3 ? 0.35 + Math.sin(performance.now() / 200) * 0.15 : 0;
     this.el.vignette.style.opacity = Math.max(low, this.hurtTimer * 2.5, player.bleeding > 0 ? 0.4 : 0);
-    this.guide(dt, player, s.target);
+    this.guide(dt, player, s.target, enemies.nav);
     this.drawMap(player, enemies, world, s.camYaw, s.target, s.shrines, night);
     if (s.mapKey !== this.keyHint) this.el.mapKey.innerHTML = this.keyHint = s.mapKey;
     // the landmark around the hunter, named under the minimap
@@ -235,12 +235,12 @@ export class Hud {
   }
 
   // The road to the objective (route.js), refreshed a few times a second; the map screens draw it too.
-  guide(dt, player, target) {
+  guide(dt, player, target, nav) {
     if (!target) { this.path = this.pathFor = null; return; }
     if ((this.pathT -= dt) > 0 && this.pathFor === target) return;
     this.pathT = 0.4;
     this.pathFor = target;
-    this.path = route({ x: player.pos.x, z: player.pos.z }, target);
+    this.path = walkable(route({ x: player.pos.x, z: player.pos.z }, target), nav);
   }
 
   // A window into the valley sheet (worldmap.js, painted without its names), so the minimap reads like the map

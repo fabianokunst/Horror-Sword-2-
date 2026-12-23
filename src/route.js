@@ -73,4 +73,26 @@ export function route(from, to) {
   return path;
 }
 
+// The same route around whatever stands in its way near the hunter: each stretch that runs into a wall or a house is
+// walked on the creatures' grid instead (nav.js), and no corner is kept that only takes the hunter back and forth.
+export function walkable(path, nav) {
+  if (!nav?.ready || !path || realmAt(path[0].x, path[0].z)) return path;
+  const out = [path[0]];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    out.push(...((!nav.los(a.x, a.z, b.x, b.z) && nav.way(a, b)) || [a, b]).slice(1));
+  }
+  for (let i = 0; i < out.length - 2; i++) {
+    const p = out[i];
+    let len = Math.hypot(out[i + 1].x - p.x, out[i + 1].z - p.z), cut = i + 1;
+    for (let j = i + 2; j < out.length && nav.cell(out[j].x, out[j].z) >= 0; j++) {
+      const q = out[j], d = Math.hypot(q.x - p.x, q.z - p.z);
+      len += Math.hypot(q.x - out[j - 1].x, q.z - out[j - 1].z);
+      if (len > d * 1.2 && nav.los(p.x, p.z, q.x, q.z)) cut = j;
+    }
+    out.splice(i + 1, cut - i - 1);
+  }
+  return out;
+}
+
 export const routeLength = (path) => path.reduce((sum, p, i) => (i ? sum + Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z) : 0), 0);

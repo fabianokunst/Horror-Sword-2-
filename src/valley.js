@@ -526,7 +526,7 @@ export class Valley {
     const G = this.G, p = G.player.pos, off = !!G.crypt?.inside;
     this.grass.visible = !off;
     for (const q of Object.values(this.sets)) if (off) q.mesh.visible = false;
-    if (off) { this.life.begin(); this.life.end(); this.drawGround(dt, 0); this.shown = ''; return; } // underground: only shadows and stains
+    if (off) { this.life.begin(); this.life.end(); this.drawGround(dt, 0); G.fx.fireflyK = 0; this.shown = ''; return; } // underground: only shadows and stains
     this.time += dt;
     this.lay(p.x, p.z);
     this.showThings(p.x, p.z);

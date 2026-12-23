@@ -546,6 +546,27 @@ async function desktop(browser, url, errors) {
     requestAnimationFrame(tick);
   }));
   check('guide: route to the mill follows the roads over the bridge, marker on screen', guide.corners > 4 && guide.overBridge && guide.endsAtCoffin && guide.marker, guide);
+  // north of the cemetery, with a profaned tomb on the other side of its wall: the way goes around, through the gate
+  const around = await page.evaluate(() => new Promise((res) => {
+    const { campaign, player, enemies } = __hs, chapter = campaign.save.chapter;
+    enemies.reset();
+    campaign.save.chapter = 1;
+    campaign.setupChapter(0);
+    player.pos.set(-92, player.pos.y, 71);
+    player.vel.set(0, 0, 0);
+    let n = 0;
+    const tick = () => {
+      const path = __hs.hud.path || [], end = path[path.length - 1], nav = enemies.nav;
+      if (++n < 40 || (n < 400 && end !== campaign.objective().target)) return requestAnimationFrame(tick);
+      const walls = path.slice(1, -1).filter((p, i) => !nav.los(path[i].x, path[i].z, p.x, p.z)).length;
+      const length = path.reduce((s, p, i) => s + (i ? Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z) : 0), 0);
+      campaign.save.chapter = chapter;
+      campaign.setupChapter(1);
+      res({ corners: path.length, walls, length: Math.round(length), straight: Math.round(Math.hypot(end.x + 92, end.z - 71)) });
+    };
+    requestAnimationFrame(tick);
+  }));
+  check('guide: around the cemetery wall, not through it', around.corners > 2 && around.walls === 0 && around.length > around.straight * 1.5, around);
   await page.keyboard.press('KeyM');
   const mapOpen = await page.waitForFunction(() => __hs.state() === 'map' && !document.getElementById('worldmap').classList.contains('hidden'), { ...WAIT, timeout: 60000 }).then(() => true, () => false);
   await frames(page, 3);
