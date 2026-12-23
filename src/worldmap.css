@@ -55,3 +55,6 @@
   #wmCanvas { height: auto; width: min(calc(100vw - 32px), calc((100vh - 300px) * 464 / 478)); }
   .wm-legend { margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; text-align: left; font-size: clamp(13px, 3.4vw, 20px); }
 }
+
+/* the catacombs' plan (crypt.js) has no merchant, no roads and no coffins of the Count */
+#worldmap.chart li:has(.wm-merchant), #worldmap.chart li:has(.wm-coffin), #worldmap.chart li:has(.wm-route) { display: none; }

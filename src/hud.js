@@ -48,6 +48,7 @@ export class Hud {
     this.el.wp.innerHTML = '<b class="wp-arrow">▲</b><i>◆</i><span></span>';
     // what else is going on (encounters, contracts, the night's omen): see track()
     this.tracks = new Map();
+    this.chart = null; // underground: the plan drawn instead of the valley, { canvas, x0, z0, x1, z1, range } (crypt.js)
     this.marks = []; // things the systems around the core put on the maps: { x, z, glyph, color, rim }
     this.msgTimer = 0;
     this.msgQueue = [];
@@ -226,7 +227,7 @@ export class Hud {
     this.drawMap(player, enemies, world, s.camYaw, s.target, s.shrines, night);
     if (s.mapKey !== this.keyHint) this.el.mapKey.innerHTML = this.keyHint = s.mapKey;
     // the landmark around the hunter, named under the minimap
-    const here = PLACES.find((p) => Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < p.r + 10);
+    const here = !this.chart && PLACES.find((p) => Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < p.r + 10);
     if ((here?.id ?? null) !== this.placeId) {
       this.placeId = here?.id ?? null;
       this.el.place.textContent = here?.name ?? '';
@@ -254,15 +255,15 @@ export class Hud {
       cv.width = cv.height = this.mapPx;
       this.rimShade = null;
     }
-    this.sheet ??= paintMini();
-    const S = this.mapPx, R = S / 2, k = R / RANGE;
+    if (!this.chart) this.sheet ??= paintMini();
+    const chart = this.chart, X = chart || SHEET, S = this.mapPx, R = S / 2, k = R / (chart?.range ?? RANGE);
     // u: one "design pixel" of a 180 px minimap, never so small that the names stop being readable
     const u = (S / this.mapCss) * Math.max(0.8, this.mapCss / 180);
     const px = player.pos.x, pz = player.pos.z, now = performance.now(), pulse = 0.5 + 0.5 * Math.sin(now / 170);
     const rot = this.mapRotate ? camYaw : 0, cr = Math.cos(rot), sr = Math.sin(rot);
     const to = (x, z) => { const dx = (x - px) * k, dz = (z - pz) * k; return [R + dx * cr - dz * sr, R + dx * sr + dz * cr]; };
     const inside = (sx, sy, pad) => Math.hypot(sx - R, sy - R) < R - pad * u;
-    const text = (str, sx, sy, color, size, font = 'VT323, monospace', halo = 'rgba(240, 226, 190, 0.92)') => {
+    const text = (str, sx, sy, color, size, font = 'VT323, monospace', halo = chart ? 'rgba(12, 8, 18, 0.9)' : 'rgba(240, 226, 190, 0.92)') => {
       c.font = `${Math.round(size * u)}px ${font}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -278,13 +279,13 @@ export class Hud {
     c.beginPath();
     c.arc(R, R, R, 0, Math.PI * 2);
     c.clip();
-    c.fillStyle = '#a88a64'; // past the edge of the sheet: more mountains
+    c.fillStyle = chart ? '#17131f' : '#a88a64'; // past the edge of the sheet: more mountains
     c.fillRect(0, 0, S, S);
     c.save();
     c.translate(R, R);
     c.rotate(rot);
     c.imageSmoothingEnabled = true;
-    c.drawImage(this.sheet, (SHEET.x0 - px) * k, (SHEET.z0 - pz) * k, (SHEET.x1 - SHEET.x0) * k, (SHEET.z1 - SHEET.z0) * k);
+    c.drawImage(chart ? chart.canvas : this.sheet, (X.x0 - px) * k, (X.z0 - pz) * k, (X.x1 - X.x0) * k, (X.z1 - X.z0) * k);
     c.restore();
     // the paper shaded toward the rim
     if (!this.rimShade) {
@@ -306,7 +307,7 @@ export class Hud {
     c.restore();
     // landmark names, upright, under their pictures (never over the hunter or the N chip)
     const nx = R + sr * (R - 11 * u), ny = R - cr * (R - 11 * u);
-    for (const p of PLACES) {
+    for (const p of chart ? [] : PLACES) {
       const [sx, sy] = to(p.x, p.z), y = sy + (p.id === 'village' ? 20 : p.id === 'castle' ? 16 : 11) * k + 7 * u;
       if (inside(sx, y, 16) && Math.hypot(sx - R, y - R) > 18 * u && Math.hypot(sx - nx, y - ny) > 24 * u) text(SHORT[p.id] || p.name, sx, y, '#2a1a0e', 15, "'Pirata One', serif");
     }
@@ -324,15 +325,15 @@ export class Hud {
       c.restore();
     }
     // shrines (faded once used tonight), the merchant, the coffins still standing
-    for (const sh of shrines || world.shrines || []) {
+    for (const sh of chart ? [] : shrines || world.shrines || []) {
       const [sx, sy] = to(sh.x, sh.z);
       if (inside(sx, sy, 8)) text('†', sx, sy, sh.used === night ? 'rgba(120, 100, 70, 0.6)' : '#9a6400', 20);
     }
-    if (world.merchantSpot) {
+    if (world.merchantSpot && !chart) {
       const [sx, sy] = to(world.merchantSpot.x, world.merchantSpot.z + 6);
       if (inside(sx, sy, 8)) text('¤', sx, sy, '#0e6a72', 20);
     }
-    for (const cf of world.coffins) {
+    for (const cf of chart ? [] : world.coffins) {
       if (cf.destroyed || cf === target) continue;
       const [sx, sy] = to(cf.x, cf.z);
       if (inside(sx, sy, 8)) text('✝', sx, sy, '#5a2020', 17);
@@ -407,7 +408,7 @@ export class Hud {
   waypoint(camera, target, player, show) {
     camera.updateMatrixWorld();
     this.pin(this.el.wp, camera, target, player, show);
-    for (const k of this.tracks.values()) if (k.target || !k.pin.hidden) this.pin(k.pin, camera, k.target, player, show);
+    for (const k of this.tracks.values()) if (k.target || !k.pin.hidden) this.pin(k.pin, camera, k.target, player, show && !this.chart);
   }
 
   pin(w, camera, target, player, show) {

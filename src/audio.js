@@ -867,7 +867,8 @@ function scoreStep(t, nightAmt, blood) {
 }
 
 // Called every frame while playing. s: danger 0..1 (creatures near), hp 0..1, blood (blood-moon night), boss (Count alive).
-export function updateAmbient(time, nightAmt, { danger = 0, hp = 1, blood = false, boss = false } = {}) {
+// cave: underground, where there is hardly any wind and nothing alive to hear
+export function updateAmbient(time, nightAmt, { danger = 0, hp = 1, blood = false, boss = false, cave = false } = {}) {
   if (!ctx) return;
   if (!amb) startAmbience();
   const now = ctx.currentTime, dt = Math.min(0.1, Math.max(0, time - prevTime));
@@ -876,14 +877,15 @@ export function updateAmbient(time, nightAmt, { danger = 0, hp = 1, blood = fals
   M.boss = boss;
   amb.w.forEach((w, i) => {
     w.f.frequency.setTargetAtTime(280 + Math.sin(time * 0.3 + i * 2) * 140 + Math.sin(time * 0.71 + i) * 70, now, 0.1);
-    w.g.gain.setTargetAtTime((0.1 + 0.08 * Math.sin(time * 0.23 + i * 1.3) ** 2) * (0.7 + 0.5 * nightAmt), now, 0.1);
+    w.g.gain.setTargetAtTime((0.1 + 0.08 * Math.sin(time * 0.23 + i * 1.3) ** 2) * (cave ? 0.3 : 0.7 + 0.5 * nightAmt), now, 0.1);
   });
-  amb.drone.gain.setTargetAtTime(0.05 * nightAmt, now, 0.5);
+  amb.drone.gain.setTargetAtTime((cave ? 0.11 : 0.05) * nightAmt, now, 0.5);
   amb.blood.gain.setTargetAtTime(blood ? 0.04 * nightAmt : 0, now, 1);
   musBus.gain.setTargetAtTime(hp > 0 ? 0.3 : 0.12, now, 1);
   if (muted) return;
 
   // wildlife: crickets at night (they hush when creatures are near), birds by day, owls, crows at dusk
+  if (cave) amb.critter = amb.owl = amb.crow = now + 3;
   if (now > amb.critter) {
     if (nightAmt > 0.5) {
       amb.critter = now + rnd(0.12, 0.6);

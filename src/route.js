@@ -1,7 +1,7 @@
 // Guide route to the objective: the hand-drawn roads (world.js ROADS) become a small graph, and the path
 // follows them whenever that beats cutting across the valley (forests, hills and the river make the open
 // ground slower: OFFROAD). The minimap and the valley map draw it as a dotted line.
-import { ROADS } from './world.js';
+import { ROADS, realmAt } from './world.js';
 
 const OFFROAD = 2; // a metre off the road "costs" this much road
 const NEAR = 40; // closer than this, just head straight for it
@@ -40,6 +40,8 @@ for (const r of ROADS) {
 
 // Shortest way from `from` to `to` ({x, z}); returns the corner points, both ends included.
 export function route(from, to) {
+  const realm = realmAt(from.x, from.z);
+  if (realm) return realm.route(from, to);
   const direct = Math.hypot(to.x - from.x, to.z - from.z);
   if (direct < NEAR) return [from, to];
   // cost of finishing from every crossroad: walk the roads, step off where heading straight is cheaper

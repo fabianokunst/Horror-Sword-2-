@@ -247,8 +247,10 @@ export class WorldMap {
 
   get isOpen() { return !this.el.classList.contains('hidden'); }
 
-  // { title, goal, hint }
+  // { title, goal, hint, chart }; chart: another plan drawn in place of the valley's (see hud.js)
   open(text) {
+    this.chart = text.chart || null;
+    this.el.classList.toggle('chart', !!this.chart);
     document.getElementById('wmTitle').textContent = text.title;
     document.getElementById('wmGoal').textContent = text.goal || '';
     document.getElementById('wmHint').textContent = text.hint;
@@ -268,8 +270,8 @@ export class WorldMap {
   }
 
   // pixels per metre and the world → sheet transform
-  get k() { return this.canvas.width / VW; }
-  at(x, z) { const k = this.k; return [(x - V.x0) * k, (z - V.z0) * k]; }
+  get k() { const c = this.chart; return this.canvas.width / (c ? c.x1 - c.x0 : VW); }
+  at(x, z) { const k = this.k, o = this.chart || V; return [(x - o.x0) * k, (z - o.z0) * k]; }
 
   build() {
     const r = this.canvas.getBoundingClientRect();
@@ -277,7 +279,29 @@ export class WorldMap {
     this.canvas.width = w;
     this.canvas.height = Math.round((w * VH) / VW);
     this.size = r.width;
-    this.base = paintSheet(w);
+    this.base = this.chart ? this.paintChart(w, this.canvas.height) : paintSheet(w);
+  }
+
+  // the plan of a closed place, with the names of its rooms
+  paintChart(w, h) {
+    const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = cv.getContext('2d'), u = w / 700;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(this.chart.canvas, 0, 0, w, h);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 4 * u;
+    g.font = `${Math.round(19 * u)}px 'Pirata One', serif`;
+    for (const l of this.chart.labels || []) {
+      const [x, y] = this.at(l.x, l.z);
+      g.strokeStyle = 'rgba(12, 8, 18, 0.9)';
+      g.strokeText(l.text, x, y);
+      g.fillStyle = '#ecd9a8';
+      g.fillText(l.text, x, y);
+    }
+    g.strokeStyle = '#c8b48a';
+    g.lineWidth = 2 * u;
+    g.strokeRect(6 * u, 6 * u, w - 12 * u, h - 12 * u);
+    return cv;
   }
 
   // s: { player, target, path, coffins, shrines, night, merchant, marks, time }
@@ -286,7 +310,8 @@ export class WorldMap {
     if (Math.abs(this.canvas.getBoundingClientRect().width - this.size) > 0.5 || !this.base) this.build();
     const g = this.ctx, u = this.canvas.width / 700, t = s.time;
     g.drawImage(this.base, 0, 0);
-    const glyph = (ch, x, z, color, size, halo = 'rgba(240, 226, 190, 0.9)') => {
+    const chart = this.chart;
+    const glyph = (ch, x, z, color, size, halo = chart ? 'rgba(12, 8, 18, 0.9)' : 'rgba(240, 226, 190, 0.9)') => {
       const [sx, sy] = this.at(x, z);
       g.font = `${Math.round(size * u)}px VT323, monospace`;
       g.textAlign = 'center';
@@ -298,9 +323,9 @@ export class WorldMap {
       g.fillText(ch, sx, sy);
       return [sx, sy];
     };
-    for (const sh of s.shrines) glyph('†', sh.x, sh.z, sh.used === s.night ? 'rgba(120, 100, 70, 0.6)' : '#9a6400', 24);
-    if (s.merchant) glyph('¤', s.merchant.x, s.merchant.z + 6, '#0e6a72', 24);
-    for (const c of s.coffins) {
+    for (const sh of chart ? [] : s.shrines) glyph('†', sh.x, sh.z, sh.used === s.night ? 'rgba(120, 100, 70, 0.6)' : '#9a6400', 24);
+    if (s.merchant && !chart) glyph('¤', s.merchant.x, s.merchant.z + 6, '#0e6a72', 24);
+    for (const c of chart ? [] : s.coffins) {
       const [sx, sy] = glyph('✝', c.x, c.z, c.destroyed ? 'rgba(90, 80, 70, 0.6)' : c === s.target ? '#b0101a' : '#4a2a2a', 22);
       if (c.destroyed) {
         g.strokeStyle = 'rgba(120, 20, 20, 0.8)';

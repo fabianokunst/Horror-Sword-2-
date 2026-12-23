@@ -329,7 +329,7 @@ export class Count {
     add(end === 'secret', L('Você guarda segredo por um assassino. Já é meio caminho até mim.', 'You keep a secret for a murderer. That is already half the way to me.'));
     add(end === 'wrong', L('Deu o nome errado a um morto. Eu nunca erro nomes. Anoto todos.', 'You gave a dead man the wrong name. I never get names wrong. I write them all down.'));
     add(q.matei.done, L('O menino do cachecol vermelho. Ouvi o coração dele daqui. Rápido, como um passarinho.', 'The boy with the red scarf. I heard his heart from here. Quick, like a little bird.'));
-    add(relics.has('coroa'), L('E essa coroa era de um primo meu. Nunca gostei dele. Mesmo assim, que falta de modos.', 'And that crown belonged to a cousin of mine. I never liked him. Still, what manners.'));
+    add(relics.has('coroa'), L('A coroa de Aurel. Ele me pediu uma única coisa, sabia? Eu cobrei trezentas. E ele pagou.', "Aurel's crown. He asked me for a single thing, did you know? I charged three hundred. And he paid."));
     add(d.saved > 2, L(`Você tirou ${d.saved} pessoas da estrada. Eu tinha ${d.saved} jantares marcados.`, `You took ${d.saved} people off the road. I had ${d.saved} dinners arranged.`));
     add(q.paginas.done, L('Leu o diário inteiro do velho? Então já sabe como acaba. Ele também achou que sabia.', 'You read the old man\'s whole journal? Then you know how it ends. So did he, he thought.'));
     add(!d.saved, L('Você passou por gente gritando na estrada e não parou. Vamos nos entender bem.', 'You walked past people screaming on the road and did not stop. We shall get along.'));
@@ -339,17 +339,18 @@ export class Count {
   // ---------------------------------------------------------------- after him: what became of everyone (victory screen)
   epilogue() {
     const { story } = this.G, d = story.data, q = story.tale, end = q.andrei.d.end, out = [];
-    out.push(q.matei.done ? L('Matei cresceu. Ainda usa o cachecol, que agora mal dá a volta no pescoço.', 'Matei grew up. He still wears the scarf, though it barely goes around his neck now.')
+    out.push(q.matei.done ? L('Matei cresceu. Ainda usa o cachecol azul, que agora mal dá a volta no pescoço.', 'Matei grew up. He still wears the blue scarf, though it barely goes around his neck now.')
       : L('Ilinca ainda deixa uma vela na janela, virada para a floresta.', 'Ilinca still leaves a candle in the window, facing the forest.'));
     if (end === 'truth') out.push(L('Radu fez uma cruz de ferro para o homem que enforcaram no lugar dele. Leva flores aos domingos.', 'Radu made an iron cross for the man they hanged in his place. He brings flowers on Sundays.'));
     else if (end === 'secret') out.push(L('Radu nunca contou. Dizem que martela até tarde para não ouvir a corda ranger.', 'Radu never told. They say he hammers until late so as not to hear the rope creak.'));
     else if (end === 'wrong') out.push(L('Na colina da forca, o vento ainda repete um nome que não é o certo.', 'On Gallows Hill the wind still repeats a name that is not the right one.'));
+    if (this.G.relics.has('coroa')) out.push(L('Nas catacumbas, alguém apagou as velas de Sanda. O rei Aurel dorme, enfim, ao lado dela.', "In the catacombs, someone put out Sanda's candles. King Aurel sleeps at last, beside her."));
     if (q.sinos.done) out.push(L('Os quatro sinos tocam toda noite. Nicu diz que os mortos nunca foram tão educados.', 'The four bells ring every night. Nicu says the dead have never been so polite.'));
     if (q.flores.done) out.push(L('Baba Dochia plantou flores da lua na janela. Só abrem quando ninguém faz barulho.', 'Baba Dochia planted moonflowers on her windowsill. They only open when no one makes a sound.'));
     if (q.cavaleiro.done) out.push(L('Um cavalo sem dono pasta perto da ponte. Aceita maçãs, mas não sela.', 'A horse with no owner grazes near the bridge. It takes apples, but no saddle.'));
     if (q.paginas.done) out.push(L('O diário de Van Helsing está completo. A última página, em branco, é sua.', "Van Helsing's journal is complete. The last page, a blank one, is yours."));
     if (d.saved) out.push(d.saved === 1 ? L('Uma pessoa voltou da estrada por sua causa. Batizou o filho com o seu nome.', 'One person came back from the road because of you, and named a child after you.')
       : L(`${d.saved} pessoas voltaram da estrada por sua causa. A praça ficou pequena para a festa.`, `${d.saved} people came back from the road because of you. The square was too small for the feast.`));
-    return out.slice(0, 5);
+    return out.slice(0, 6);
   }
 }

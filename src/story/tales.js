@@ -751,6 +751,11 @@ const SERVICE = {
     sfx.bless();
     return t.say(L('Está feito. Escolha melhor desta vez. Ou pior, mas com convicção.', 'It is done. Choose better this time. Or worse, but with conviction.'));
   } }),
+  nicu: (story) => (story.G.crypt?.st?.king ? { text: L('O mausoléu está quieto agora.', 'The mausoleum is quiet now.'), run: (t) => t.say(L('Então era ele, esse tempo todo. Eu achava que eram os canos. Depois lembrei que não temos canos.', 'So it was him, all this time. I thought it was the pipes. Then I remembered we have no pipes.')) }
+    : { text: L('Que porta é aquela no mausoléu?', 'What is that door in the mausoleum?'), run: async (t) => {
+      await t.say(L('Abre sozinha à noite, educada, como quem espera visita. Lá embaixo tem mais morto do que eu enterrei, e eu faço questão da contagem certa. Não desço.', 'It opens by itself at night, politely, as if expecting company. There are more dead down there than I ever buried, and I am particular about the count. I do not go down.'));
+      await t.say(L('Se for, leia o que está escrito nas paredes. O rei deixou instruções para tudo. Menos para o que importava.', 'If you go, read what is written on the walls. The king left instructions for everything. Except for what mattered.'));
+    } }),
   dochia: (story) => (story.tale.flores.done ? { text: L('Tem remédio hoje?', 'Any remedy tonight?'), run: async (t) => {
     const { G } = story, d = story.data;
     if (d.brew === G.night) return t.say(L('Um por noite! Remédio demais vira sopa.', 'One a night! Too much remedy turns into soup.'));
