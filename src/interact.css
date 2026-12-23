@@ -59,6 +59,12 @@ body.touch #actPrompt { display: flex; align-items: center; min-height: 44px; }
 @media (hover: hover) {
   #wares .ware:hover { background: rgba(106, 8, 24, 0.92); }
 }
+@media (min-aspect-ratio: 5/4) and (max-height: 480px) {
+  #shop h1 { font-size: 34px; }
+  #shop h2 { margin: 2px 0 6px; }
+  #wares { gap: 8px; }
+  #wares .ware { width: 21%; min-width: 130px; padding: 6px 8px; gap: 1px; font-size: 14px; }
+}
 @media (orientation: portrait) {
   #wares { flex-direction: column; align-items: center; }
   #wares .ware { width: min(86vw, 360px); }

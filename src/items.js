@@ -14,6 +14,10 @@ export const ITEMS = {
   mixGGG: { name: L('Ervas Mistas (V+V+V)', 'Mixed Herbs (G+G+G)'), desc: L('Três ervas verdes moídas juntas. Cura todos os ferimentos.', 'Three green herbs ground together. Heals all wounds.'), heal: Infinity },
   water: { name: L('Água Benta', 'Holy Water'), desc: L('Frasco abençoado na abadia. Unja a lâmina: dano em dobro por 30 segundos.', 'A vial blessed at the abbey. Anoint the blade: double damage for 30 seconds.'), bless: 30 },
   incense: { name: L('Incenso de Ira', 'Wrath Incense'), desc: L('Resina queimada diante da lâmina. Enche a barra de Fúria na hora: a Arte fica pronta.', 'Resin burned before the blade. Fills the Fury bar at once: the Art is ready.'), fury: true },
+  // thrown, and kept in the pouch (pouch.js)
+  stone: { name: L('Pedra', 'Stone'), desc: '', toss: true },
+  firepot: { name: L('Pote de Fogo', 'Fire Pot'), desc: L('Barro, óleo e um pavio. Arremesse (G): explode e deixa o chão em chamas.', 'Clay, oil and a wick. Throw it (G): it bursts and sets the ground ablaze.'), toss: true },
+  salt: { name: L('Sal Consagrado', 'Consecrated Salt'), desc: L('Arremesse (G): um círculo sagrado que atordoa e queima as criaturas.', 'Throw it (G): a holy circle that stuns and burns creatures.'), toss: true },
 };
 
 export const EQUIP = {
@@ -118,6 +122,28 @@ function crossbow(box) {
   box(0.05, 0.12, 0.06, 0x5a3418, 0, -0.07, -0.12);
 }
 
+function stone(box) {
+  box(0.13, 0.1, 0.12, 0x8a8478, 0, 0.05, 0, { ry: 0.4, rz: 0.3 });
+  box(0.09, 0.11, 0.1, 0xa49c8c, 0.03, 0.06, 0.02, { rx: 0.7 });
+}
+
+function firepot(box, cyl) {
+  cyl(0.14, 0.1, 0.12, 8, 0x9a4a24, 0, 0.06, 0);
+  cyl(0.1, 0.15, 0.1, 8, 0xb05a2e, 0, 0.17, 0);
+  cyl(0.07, 0.07, 0.05, 8, 0x5a2a14, 0, 0.24, 0);
+  box(0.03, 0.12, 0.03, 0xe8dcc0, 0.02, 0.31, 0, { rz: -0.3 });
+  box(0.06, 0.08, 0.06, 0xff8020, 0.045, 0.39, 0, { glow: 2.2, ry: 0.7 });
+}
+
+function saltBag(box, cyl) {
+  cyl(0.13, 0.15, 0.16, 7, 0xc8b88a, 0, 0.08, 0);
+  cyl(0.05, 0.13, 0.08, 7, 0xb8a87a, 0, 0.2, 0);
+  cyl(0.055, 0.055, 0.025, 7, 0x8a2a2a, 0, 0.24, 0);
+  cyl(0.1, 0.05, 0.06, 7, 0xd8c89a, 0, 0.28, 0);
+  box(0.03, 0.11, 0.02, 0xf0bc40, 0, 0.09, 0.145);
+  box(0.08, 0.03, 0.02, 0xf0bc40, 0, 0.11, 0.145);
+}
+
 const GREEN = [0x3cc040, 0x1f8a2a], RED = [0xe0283a, 0x9a1020];
 const BUILDERS = {
   herbG: herbPot(GREEN),
@@ -127,6 +153,9 @@ const BUILDERS = {
   mixGGG: mortar([...GREEN, 0x58e050, ...GREEN]),
   water: vial,
   incense: censer,
+  stone,
+  firepot,
+  salt: saltBag,
   sword,
   crossbow,
 };

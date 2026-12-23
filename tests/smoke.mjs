@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stories } from './stories.mjs';
 import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -644,6 +645,17 @@ async function english(browser, url, errors) {
   await p2.close();
 }
 
+// the people of the valley and their stories (stories.mjs)
+async function villagers(browser, url, errors) {
+  const page = await browser.newPage();
+  page.__url = url;
+  page.on('pageerror', (e) => errors.push('stories: ' + e.message));
+  await page.setViewport({ width: 640, height: 360 });
+  await startHunt(page);
+  await stories(page, check);
+  await page.close();
+}
+
 // a fake standard-mapping controller (navigator.getGamepads is replaced before the game loads)
 async function gamepad(browser, url, errors) {
   const page = await browser.newPage();
@@ -765,6 +777,7 @@ try {
     async (b) => {
       await gamepad(b, url, errors);
       await english(b, url, errors);
+      await villagers(b, url, errors);
       await touch(b, url, errors);
       await offline(b, `http://127.0.0.1:${prodServer.address().port}/`, PROD, errors);
     },

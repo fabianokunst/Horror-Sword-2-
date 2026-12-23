@@ -207,7 +207,7 @@ const prevKill = enemies.onKill;
 enemies.onKill = (e) => { prevKill?.(e); inv.loot(e); blade.onKill(e); };
 // sword runes: the blade's element, the Fúria bar and the Artes (runes.js)
 const blade = new Blade({ scene, player, enemies, fx, hud, world });
-blade.dmgMul = () => inv.damageMul;
+blade.dmgMul = () => inv.damageMul * G.relics.damage();
 blade.keyName = () => (input.touch ? L('ARTE', 'ART') : pads.active ? 'RT' : 'V');
 player.onArt = () => blade.fire();
 blade.onFire = (hits) => {
@@ -236,7 +236,8 @@ player.onSwing = (combo, def) => {
     fx.shake += 0.3;
   } else if (def.vertical) fx.burst(_dust.set(player.pos.x + Math.sin(player.facing) * 2, player.pos.y + 0.1, player.pos.z + Math.cos(player.facing) * 2), 0x7a6a50, 14, { speed: 4, up: 2.5, life: 0.5, size: 0.13 });
   const struck = [];
-  const hits = enemies.hitArc(player, inv.damageMul > 1 ? { ...def, dmg: def.dmg * inv.damageMul } : def, (e) => {
+  const mul = inv.damageMul * G.relics.damage(); // holy water, relics
+  const hits = enemies.hitArc(player, mul > 1 ? { ...def, dmg: def.dmg * mul } : def, (e) => {
     struck.push(e);
     blade.strike(e, def);
   });
@@ -272,7 +273,7 @@ function openPanel(p) {
 }
 // those systems and what they get to work with (extras.js)
 const G = {
-  scene, world, enemies, player, hud, fx, inv, campaign, blade, interact, input, bus, hazards, texts, quests, openPanel,
+  scene, world, enemies, player, hud, fx, inv, campaign, blade, interact, input, bus, hazards, texts, quests, openPanel, worldMap,
   spawner: enemies.spawner, calm: false,
   get save() { return campaign.save; },
   get night() { return night; },
@@ -746,6 +747,7 @@ function frame() {
       if (input.hit('KeyC')) toggleView();
       if (input.hit('KeyM')) openMap();
       if (input.hit('KeyE')) useOrPickup();
+      if (input.hit('KeyJ')) G.story.openJournal();
       if (input.hit('Tab') || input.hit('KeyI')) { state = 'inv'; inv.open(); touch.show(false); }
     }
 

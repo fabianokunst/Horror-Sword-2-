@@ -559,6 +559,13 @@ export class Campaign {
     return cloneSave(g);
   }
 
+  // Something that stays with the hunter whatever happens next, on any difficulty (relics, the villagers' stories):
+  // it goes into the last checkpoint too.
+  keep(key) {
+    this.snapshot[key] = cloneSave(this.save[key]);
+    writeSave(this.snapshot);
+  }
+
   // Easy keeps every level and perk even after falling, so they are written immediately.
   persistProgress() {
     if (!this.diff.keepXp) return;

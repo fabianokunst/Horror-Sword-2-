@@ -18,6 +18,8 @@ export const WARES = [
   { id: 'water', price: 18 },
   { id: 'mixGR', price: 30 },
   { id: 'incense', price: 25 },
+  { id: 'firepot', price: 12 },
+  { id: 'salt', price: 14 },
 ];
 
 const el = (tag, cls, parent, html) => {
@@ -73,7 +75,7 @@ export class Interact {
     this.say = el('p', 'shop-say', shop, '&nbsp;');
     const close = el('button', 'secondary', shop, L('SAIR', 'LEAVE'));
     close.addEventListener('click', () => this.close());
-    el('p', 'lu-keys desk-only', shop, L('1 a 5 ou ← → e Enter — Esc para sair', '1 to 5 or ← → and Enter — Esc to leave'));
+    el('p', 'lu-keys desk-only', shop, L(`1 a ${WARES.length} ou ← → e Enter — Esc para sair`, `1 to ${WARES.length} or ← → and Enter — Esc to leave`));
   }
 
   get purse() { return this.campaign.save.purse || 0; }
@@ -161,7 +163,7 @@ export class Interact {
   buy(i) {
     const w = WARES[i], s = this.campaign.save;
     if (w.price > this.purse) { sfx.deny?.(); return this.talk(L('Almas insuficientes.', 'Not enough souls.'), true); }
-    if (!this.inv.add(w.id)) { sfx.deny?.(); return this.talk(L('Seu inventário está cheio.', 'Your inventory is full.'), true); }
+    if (!this.inv.add(w.id)) { sfx.deny?.(); return this.talk(ITEMS[w.id].toss ? L('Sua bolsa está cheia.', 'Your pouch is full.') : L('Seu inventário está cheio.', 'Your inventory is full.'), true); }
     s.purse -= w.price;
     this.campaign.persistProgress?.();
     sfx.pickup?.();

@@ -1,0 +1,7 @@
+/* what is in the throwing hand (pouch.js), under the hunter's figures at the top left */
+#pouch { width: max-content; margin-top: 2px; font-size: clamp(14px, 2.1vmin, 22px); line-height: 1.1; color: #a89880; text-shadow: 1px 1px 0 #000; }
+#pouch.strong { color: #ffc070; }
+#pouch b { padding: 0 0.3em; font-weight: normal; color: #1a0c08; background: #a89880; text-shadow: none; }
+#pouch.strong b { background: #ffc070; }
+#pouch i { font-style: normal; color: #7a6a58; }
+body.touch #pouch { pointer-events: auto; padding: 6px 8px 6px 0; }

@@ -200,6 +200,7 @@ export class Inventory {
 
   // ---------------------------------------------------------------- inventory ops
   add(id) {
+    if (ITEMS[id].toss) return this.pouch.add(id); // (pouch.js)
     const i = this.slots.indexOf(null);
     if (i >= 0) this.slots[i] = id;
     return i >= 0;
@@ -224,16 +225,17 @@ export class Inventory {
     if (e.T?.boss) { drop('water', -0.7, Infinity); drop('mixGR', 0.7, Infinity); return; }
     if (Math.random() > (LOOT[e.type] ?? 0.1)) return;
     const r = Math.random();
-    drop(r < 0.55 ? 'herbG' : r < 0.8 ? 'herbR' : r < 0.92 ? 'water' : 'incense');
+    drop(r < 0.42 ? 'herbG' : r < 0.6 ? 'herbR' : r < 0.74 ? 'firepot' : r < 0.86 ? 'salt' : r < 0.94 ? 'water' : 'incense');
   }
 
   get damageMul() { return this.blessed > 0 ? 2 : 1; }
 
-  save() { return { slots: [...this.slots], bless: Math.round(this.blessed) }; }
+  save() { return { slots: [...this.slots], bless: Math.round(this.blessed), pouch: this.pouch?.save() }; }
 
   load(s) {
+    this.pouch?.load(s?.pouch);
     if (!s) return;
-    this.slots = Array.from({ length: SLOTS }, (_, i) => (ITEMS[s.slots?.[i]] ? s.slots[i] : null));
+    this.slots = Array.from({ length: SLOTS }, (_, i) => (ITEMS[s.slots?.[i]] && !ITEMS[s.slots[i]].toss ? s.slots[i] : null));
     this.blessed = Math.min(BLESS_MAX, Math.max(0, +s.bless || 0));
   }
 

@@ -18,6 +18,7 @@ import { Valley } from './valley.js';
 import { Relics } from './relics.js';
 import { Crypt } from './crypt.js';
 import { Story } from './story/index.js';
+import { Pouch } from './pouch.js';
 
 export function buildExtras(G) {
   registerBestiary(G);
@@ -26,5 +27,6 @@ export function buildExtras(G) {
   G.relics = new Relics(G);
   G.crypt = new Crypt(G);
   G.story = new Story(G);
-  return [G.weather, G.valley, G.relics, G.crypt, G.story];
+  G.pouch = new Pouch(G);
+  return [G.weather, G.valley, G.relics, G.crypt, G.story, G.pouch];
 }
