@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ps1 } from './ps1.js';
+import { mapPart } from './surfaces.js';
 
 export const CHAR_MAT = ps1(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.28);
 export const CHAR_GLOW = ps1(new THREE.MeshBasicMaterial({ vertexColors: true }));
@@ -21,6 +22,7 @@ function part(parent, geo, color, x, y, z, o = {}) {
   if (o.s) m.scale.set(o.s[0], o.s[1], o.s[2]);
   m.userData.color = new THREE.Color(color).multiplyScalar(o.glow || 1);
   m.userData.glow = !!o.glow;
+  m.userData.surf = { color, o }; // what it is made of (surfaces.js), for the materials that show it
   parent.add(m);
   return m;
 }
@@ -53,7 +55,9 @@ export function bake(root, solidMat = CHAR_MAT, glowMat = CHAR_GLOW, shadows = t
     const buckets = { solid: [], glow: [] };
     for (const m of meshes) {
       m.updateMatrix();
-      const geo = m.geometry.clone().applyMatrix4(m.matrix);
+      const geo = m.geometry.clone();
+      if ((m.userData.glow ? glowMat : solidMat).userData.surf) mapPart(geo, m.userData.surf.color, m.userData.surf.o, m.position);
+      geo.applyMatrix4(m.matrix);
       const n = geo.attributes.position.count;
       const c = m.userData.color;
       const arr = new Float32Array(n * 3);

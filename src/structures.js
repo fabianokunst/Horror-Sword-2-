@@ -4,9 +4,12 @@ import * as THREE from 'three';
 import { box, cyl, gable, group, bake } from './models.js';
 import { ps1, glowSprite } from './ps1.js';
 import { mulberry32 } from './rng.js';
+import { surfaceTexture } from './surfaces.js';
 
-export const WORLD_MAT = ps1(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.06);
-export const WORLD_GLOW = ps1(new THREE.MeshBasicMaterial({ vertexColors: true }));
+// both show the tiles of surfaces.js: what a piece is made of follows from its color, or from { tex } in its options
+const surf = { surf: { tex: surfaceTexture() } };
+export const WORLD_MAT = ps1(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, userData: surf }), 0.06);
+export const WORLD_GLOW = ps1(new THREE.MeshBasicMaterial({ vertexColors: true, userData: surf }));
 
 const P = {
   plaster: 0xe6d6b0, beam: 0x3a2414, stone: 0x8a8494, dark: 0x4a4454, wood: 0x6a4428, win: 0xffb040,

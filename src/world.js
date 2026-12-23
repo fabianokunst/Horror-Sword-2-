@@ -1,12 +1,14 @@
 // Hand-crafted valley: designed heightmap (river, lake, hills, castle crag, mountain ring),
 // painted terrain, forests, roads and the unique landmarks from structures.js.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise2D } from 'simplex-noise';
-import { lambert, basic, canvasTexture, noiseTexture, glowSprite } from './ps1.js';
+import { lambert, basic, canvasTexture, glowSprite } from './ps1.js';
 import { mulberry32 } from './rng.js';
 import * as S from './structures.js';
 import { LimbBatch, deadTree } from './deadtree.js';
 import { L } from './i18n.js';
+import { surfaceTexture, mapPart, GROUNDS, GROUND_LAYERS, LAYER } from './surfaces.js';
 
 export { mulberry32 };
 export const WATER = 0;
@@ -128,26 +130,78 @@ const COL = {
   ash: new THREE.Color(0x4a4450), rock: new THREE.Color(0x5c5c6e), snow: new THREE.Color(0xd8d8e8),
 };
 
-function groundColor(x, z, h, out) {
-  if (h < 0.9) return out.copy(COL.mud);
+// The color of the ground and what it is made of: w gets the weight of each kind in GROUNDS (surfaces.js), what is
+// left is grass.
+function groundColor(x, z, h, out, w = _w) {
+  w.fill(0);
+  const cover = (color, k, t = 1) => {
+    if (t <= 0) return;
+    if (color) out.lerp(color, t);
+    for (let i = 0; i < 8; i++) w[i] *= 1 - t;
+    if (k >= 0) w[k] += t;
+  };
+  if (h < 0.9) { cover(COL.mud, G.mud); return out; }
   const n = nA(x * 0.02 + 30, z * 0.02);
   out.copy(n > 0.3 ? COL.grassL : n < -0.3 ? COL.grassD : COL.grass);
-  if (nB(x * 0.015 + 40, z * 0.015) > 0.55) out.copy(COL.heather);
-  if (inForest(x, z)) out.lerp(COL.forest, 0.7);
-  out.lerp(COL.dead, smooth(30, 20, Math.hypot(x - P.cemetery.x, z - P.cemetery.z)));
-  out.lerp(COL.ash, smooth(150, 70, Math.hypot(x - CASTLE.x, z - CASTLE.z)));
-  if (Math.hypot(x - P.village.x, z - P.village.z) < 18) out.copy(COL.cobble);
+  if (nB(x * 0.015 + 40, z * 0.015) > 0.55) cover(COL.heather, G.heather);
+  if (inForest(x, z)) cover(COL.forest, G.litter, 0.7);
+  cover(COL.dead, G.ash, smooth(30, 20, Math.hypot(x - P.cemetery.x, z - P.cemetery.z)));
+  cover(COL.ash, G.ash, smooth(150, 70, Math.hypot(x - CASTLE.x, z - CASTLE.z)));
+  if (Math.hypot(x - P.village.x, z - P.village.z) < 18) cover(COL.cobble, G.cobble);
   const rd = roadDist(x, z);
-  if (rd < 3.2) out.copy(COL.road);
-  else if (rd < 4.5) out.lerp(COL.road, 0.5);
+  if (rd < 3.2) cover(COL.road, G.dirt);
+  else if (rd < 4.5) cover(COL.road, G.dirt, 0.5);
   const slope = Math.abs(heightAt(x + 1.5, z) - h) + Math.abs(heightAt(x, z + 1.5) - h);
-  out.lerp(COL.rock, smooth(1.6, 2.6, slope));
-  if (h > 18 && mapE(x, z) > 0.85) out.lerp(COL.rock, 0.7);
-  if (h > 52) out.copy(COL.snow);
+  cover(COL.rock, G.rock, smooth(1.6, 2.6, slope));
+  if (h > 18 && mapE(x, z) > 0.85) cover(COL.rock, G.rock, 0.7);
+  if (h > 52) cover(COL.snow, G.snow);
   return out;
+}
+const G = Object.fromEntries(GROUNDS.map((k, i) => [k, i]));
+const _w = new Float32Array(8), _gc = new THREE.Color();
+
+// what mostly covers the ground at (x, z): 'grass' or one of GROUNDS (valley.js grows its tufts by it)
+export function groundKind(x, z) {
+  const h = heightAt(x, z);
+  if (h < WATER + 0.15) return 'water';
+  groundColor(x, z, h, _gc);
+  let best = 'grass', b = 1 - _w.reduce((s, v) => s + v, 0);
+  for (let i = 0; i < 8; i++) if (_w[i] > b) { b = _w[i]; best = GROUNDS[i]; }
+  return best;
 }
 
 // ------------------------------------------------------------------ instanced vegetation
+// a whole pine in one piece: the trunk and four skirts of boughs with ragged edges (the needles tile is cut out)
+function pineGeometry() {
+  const parts = [], c = new THREE.Color();
+  const add = (geo, color, layer, u, v) => {
+    const n = geo.attributes.position.count, col = new Float32Array(n * 3), sf = new Float32Array(n * 2), uv = geo.attributes.uv, y = geo.attributes.position;
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox;
+    for (let i = 0; i < n; i++) {
+      // the boughs catch the light at their tips and darken towards the trunk
+      const k = layer === LAYER.needles ? 1.15 - 0.4 * ((y.getY(i) - min.y) / (max.y - min.y)) : 1;
+      c.set(color).multiplyScalar(k).toArray(col, i * 3);
+      sf[i * 2] = layer;
+      sf[i * 2 + 1] = 0.5;
+      uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aSurf', new THREE.BufferAttribute(sf, 2));
+    parts.push(geo);
+  };
+  add(new THREE.CylinderGeometry(0.1, 0.24, 2, 5, 1, true).translate(0, 0.8, 0), 0x5b3f2c, LAYER.bark, 1, 1.4);
+  for (const [y, r, h, ry] of [[1, 1.75, 1.9, 0], [2.05, 1.4, 1.8, 1], [3.1, 1.02, 1.7, 2], [4.15, 0.62, 1.6, 3]])
+    add(new THREE.CylinderGeometry(0, r, h, 7, 1, true).rotateY(ry).translate(0, y + h / 2, 0), 0xffffff, LAYER.needles, r > 1.2 ? 3 : 2, 0.97);
+  return mergeGeometries(parts);
+}
+
+function rockGeometry() {
+  const g = new THREE.DodecahedronGeometry(1, 0);
+  mapPart(g, 0, { tex: 'rock', span: 1.6 }, { x: 0, y: 0, z: 0 });
+  return g;
+}
+
 let KINDS = null;
 function kinds() {
   if (KINDS) return KINDS;
@@ -164,11 +218,9 @@ function kinds() {
   const base = (geo) => geo.translate(0, 0.5, 0);
   const cap = new THREE.SphereGeometry(1, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2);
   KINDS = {
-    trunk: { geo: base(new THREE.CylinderGeometry(0.12, 0.22, 1, 5)), mat: lambert(0x5b3f2c, { map: bark }) },
     dead: { mat: lambert(0x7a7266, { map: bark }) }, // merged per sector (deadtree.js), not instanced
-    pine: { geo: base(new THREE.ConeGeometry(1, 1, 6)), mat: lambert(0x1f4a3a) },
-    pineB: { geo: base(new THREE.ConeGeometry(1, 1, 6)), mat: lambert(0x2a5a34) },
-    rock: { geo: new THREE.DodecahedronGeometry(1, 0), mat: lambert(0x6c6c80, { map: noiseTexture(16, 150, 255, 5) }) },
+    pine: { geo: pineGeometry(), mat: lambert(0xffffff, { vertexColors: true, side: THREE.DoubleSide, userData: { surf: { tex: surfaceTexture(), cut: true } } }), tint: true },
+    rock: { geo: rockGeometry(), mat: lambert(0x74747e, { userData: { surf: { tex: surfaceTexture() } } }) },
     stem: { geo: base(new THREE.CylinderGeometry(0.04, 0.07, 1, 5)), mat: lambert(0xd8d0c0) },
     capCyan: { geo: cap, mat: basic(0x30e8ff, 1.8), glow: true },
     capPink: { geo: cap, mat: basic(0xff40c8, 1.8), glow: true },
@@ -188,7 +240,7 @@ class SectorBatch {
     if (!b) this.dead.set(key, (b = new LimbBatch()));
     return b;
   }
-  add(kind, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) {
+  add(kind, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0, tint = null) {
     const key = kind + ':' + this.sector(x, z);
     let a = this.items.get(key);
     if (!a) this.items.set(key, (a = []));
@@ -196,13 +248,14 @@ class SectorBatch {
     _q.setFromEuler(_e.set(rx, ry, rz));
     _s.set(sx, sy, sz);
     a.push(new THREE.Matrix4().compose(_p, _q, _s));
+    if (tint) (a.tints ??= []).push(tint);
   }
   build(parent) {
     const K = kinds();
     for (const [key, arr] of this.items) {
       const k = K[key.split(':')[0]];
       const mesh = new THREE.InstancedMesh(k.geo, k.mat, arr.length);
-      arr.forEach((m, i) => mesh.setMatrixAt(i, m));
+      arr.forEach((m, i) => { mesh.setMatrixAt(i, m); if (arr.tints) mesh.setColorAt(i, arr.tints[i]); });
       mesh.castShadow = mesh.receiveShadow = !k.glow;
       mesh.computeBoundingSphere();
       parent.add(mesh);
@@ -215,14 +268,12 @@ class SectorBatch {
   }
 }
 
+const PINE = new THREE.Color(0x24564a), PINE_B = new THREE.Color(0x32683a);
 function addTree(B, obstacles, rnd, x, z, kind) {
   const h = heightAt(x, z);
   if (kind === 'pine') {
-    const s = 0.8 + rnd() * 0.9, ry = rnd() * 6, k = rnd() < 0.5 ? 'pine' : 'pineB';
-    B.add('trunk', x, h - 0.2, z, 0, s, 2 * s, s);
-    B.add(k, x, h + 1.2 * s, z, ry, 1.7 * s, 2.4 * s, 1.7 * s);
-    B.add(k, x, h + 2.6 * s, z, ry + 1, 1.3 * s, 2.1 * s, 1.3 * s);
-    B.add(k, x, h + 3.9 * s, z, ry + 2, 0.85 * s, 1.8 * s, 0.85 * s);
+    const s = 0.8 + rnd() * 0.9, ry = rnd() * 6, k = rnd() < 0.5 ? PINE : PINE_B;
+    B.add('pine', x, h, z, ry, s, s, s, 0, 0, k);
     obstacles.push({ x, z, r: 0.35 * s });
   } else {
     const s = 0.8 + rnd() * 0.7, th = 3.5 * s + rnd() * 2, seed = Math.floor(rnd() * 4294967296);
@@ -270,7 +321,7 @@ export class World {
     const geo = new THREE.PlaneGeometry(TER.size, TER.size, TER.seg, TER.seg);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, uv = geo.attributes.uv, n = pos.count;
-    const col = new Float32Array(n * 3), c = new THREE.Color();
+    const col = new Float32Array(n * 3), c = new THREE.Color(), kinds1 = new Float32Array(n * 4), kinds2 = new Float32Array(n * 4), w = new Float32Array(8);
     const cx = TER.x0 + TER.size / 2, cz = TER.z0 + TER.size / 2;
     const side = TER.seg + 1;
     const map = document.createElement('canvas');
@@ -279,8 +330,10 @@ export class World {
     for (let i = 0; i < n; i++) {
       const x = pos.getX(i) + cx, z = pos.getZ(i) + cz, h = heightAt(x, z);
       pos.setY(i, h);
-      uv.setXY(i, x / 5, z / 5);
-      groundColor(x, z, h, c);
+      uv.setXY(i, x / 3, z / 3);
+      groundColor(x, z, h, c, w);
+      kinds1.set(w.subarray(0, 4), i * 4);
+      kinds2.set(w.subarray(4, 8), i * 4);
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
       // minimap pixel (plane vertices are laid out row by row from -z to +z)
       if (h < WATER) c.set(0x1a3a5a);
@@ -291,7 +344,9 @@ export class World {
     this.map = { canvas: map, x0: TER.x0, z0: TER.z0, size: TER.size };
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const mat = lambert(0xffffff, { vertexColors: true, map: noiseTexture(16, 160, 255, 11) });
+    geo.setAttribute('aGround', new THREE.BufferAttribute(kinds1, 4));
+    geo.setAttribute('aGround2', new THREE.BufferAttribute(kinds2, 4));
+    const mat = lambert(new THREE.Color(0.66, 0.66, 0.66), { vertexColors: true, userData: { surf: { tex: surfaceTexture(), ground: GROUND_LAYERS } } });
     const terrain = new THREE.Mesh(geo, mat);
     terrain.position.set(cx, 0, cz);
     terrain.receiveShadow = true;
