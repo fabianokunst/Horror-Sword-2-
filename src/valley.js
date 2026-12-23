@@ -111,7 +111,7 @@ const PUT = [
   // along the roads
   ['crate', 9, 63.4], ['barrel', -9.4, 64], ['barrel', 19.4, 12.6], ['crate', 20.4, 11.2], ['crate', 47, -8.6], ['barrel', 35, -34], ['urn', 36, -38], ['crate', 14.4, -58.6], ['barrel', 18.8, -90.6], ['crate', 18, -96], ['urn', -31, -80], ['barrel', -40, -82],
   // the mill
-  ['barrel', 112.4, -20], ['crate', 113.8, -21], ['crate', 131, -6], ['barrel', 129.6, -14.6], ['crate', 108, 3.4], ['urn', 107, -15.4],
+  ['barrel', 112.4, -20], ['crate', 113.8, -21], ['crate', 131, -6], ['barrel', 129.6, -14.6], ['crate', 111.6, 6.4], ['urn', 107, -15.4],
   // the abbey
   ['urn', -92.4, -99.4], ['urn', -92.4, -90.6], ['urn', -117.4, -90], ['urn', -100, -106.6], ['crate', -98, -84], ['urn', -118, -101],
   // the gallows and the castle
