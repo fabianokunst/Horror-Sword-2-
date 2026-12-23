@@ -19,6 +19,8 @@ import { Relics } from './relics.js';
 import { Crypt } from './crypt.js';
 import { Story } from './story/index.js';
 import { Pouch } from './pouch.js';
+import { Omens } from './omens.js';
+import { Events } from './events.js';
 
 export function buildExtras(G) {
   registerBestiary(G);
@@ -28,5 +30,7 @@ export function buildExtras(G) {
   G.crypt = new Crypt(G);
   G.story = new Story(G);
   G.pouch = new Pouch(G);
-  return [G.weather, G.valley, G.relics, G.crypt, G.story, G.pouch];
+  G.omens = new Omens(G);
+  G.events = new Events(G);
+  return [G.weather, G.valley, G.relics, G.crypt, G.story, G.pouch, G.omens, G.events];
 }

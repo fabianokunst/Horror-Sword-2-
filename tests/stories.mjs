@@ -207,3 +207,55 @@ export async function stories(page, check) {
   });
   check('relics: the mirror takes a blow, the medal refuses death, the straw heart rages', relics.mirror === 100 && relics.second < 100 && relics.medal === 30 && !relics.dead && relics.rage > 1, relics);
 }
+
+// omens and what happens on the roads (after stories(), on the same page: it uses the same helpers)
+export async function roads(page, check) {
+  const omens = await page.evaluate(async () => {
+    const h = __hs, G = h.G, O = G.omens, look = () => JSON.stringify([h.enemies.mods, h.player.stats, h.campaign.spawn, h.enemies.spawner.favor]);
+    O.start();
+    const clean = look();
+    G.calm = false;
+    G.bus.emit('nightfall', { night: 2 });
+    G.calm = true;
+    O.update(2);
+    await T.frames(2);
+    const open = h.state() === 'panel', cards = O.cards.map((o) => o.id);
+    await new Promise((r) => setTimeout(r, 650));
+    await T.press('Digit2');
+    const taken = O.now?.id === cards[1] && h.state() === 'play';
+    const changed = [];
+    for (const o of O.constructor.all) { O.set(null); O.set(o); if (look() === clean && !o.sky && !o.kill) changed.push(o.id); }
+    G.bus.emit('dawn', { night: 2 });
+    return { open, three: new Set(cards).size === 3, taken, idle: changed, clean: look() === clean };
+  });
+  check('omens: three cards at nightfall, the chosen one rules until dawn and leaves nothing behind', omens.open && omens.three && omens.taken && !omens.idle.length && omens.clean, omens);
+
+  const met = await page.evaluate(async () => {
+    const h = __hs, G = h.G, E = G.events, out = {};
+    h.setDay(0.7);
+    const run = (n) => { for (let i = 0; i < n && E.now; i++) E.update(0.05); };
+    for (const id of ['star', 'chest', 'duel', 'stranger']) {
+      h.enemies.reset();
+      h.hazards.clear();
+      T.put({ x: -20, z: 62 }, 0, 0, Math.PI);
+      await T.frames(2);
+      E.start();
+      if (!E.send(id)) { out[id] = 'no place'; continue; }
+      const ev = E.now, purse = G.save.purse, orbs = h.enemies.orbs.length;
+      run(50);
+      T.put(ev.at, 1.5);
+      if (id !== 'duel') { await T.frames(2); await T.press('KeyE'); }
+      if (id === 'chest') { for (const e of ev.foes) h.enemies.damage(e, 1e5, 0, 1, 1, 'sword'); run(2); }
+      if (id === 'duel') { h.enemies.damage(ev.foe, 1e5, 0, 1, 1, 'sword'); run(2); }
+      if (id === 'stranger') { await T.talk([0]); await T.frames(2); }
+      out[id] = G.save.purse > purse || h.enemies.orbs.length > orbs;
+      run(200);
+      out.over = (out.over ?? true) && !E.now;
+      await T.calm();
+    }
+    E.start();
+    h.enemies.reset();
+    return out;
+  });
+  check('roads: a star, a cursed chest, a duel and a stranger, each paid and over', met.star === true && met.chest === true && met.duel === true && met.stranger === true && met.over, met);
+}

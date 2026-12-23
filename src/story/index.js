@@ -153,6 +153,7 @@ export class Story {
     for (const p of Object.values(this.people)) if (p.shown && p.mark) out.push({ x: p.pos.x, z: p.pos.z, glyph: p.mark, color: '#8a5a00', size: 26 });
     const t = this.followed, at = t?.target?.();
     if (at) out.push({ x: at.x ?? at.pos.x, z: at.z ?? at.pos.z, glyph: '✎', color: '#2a4a8a', size: 24 });
+    if (this.secret?.root.visible) out.push({ x: this.secret.x, z: this.secret.z, glyph: '✦', color: '#6a2a8a', size: 26 });
     if (this.G.relics.wears('lanterna')) for (const f of this.finds) if (f.secret && f.root.visible) out.push({ x: f.x, z: f.z, glyph: '✦', color: '#6a4a10', size: 18 });
     return out;
   }

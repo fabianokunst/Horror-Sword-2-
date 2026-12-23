@@ -132,6 +132,7 @@ export class Campaign {
     // valley, the save keys that survive a fall on easy, and the night's title card (night) => [title, sub] | null
     this.statMods = []; // (stats, save) => {}, then refreshStats()
     this.spawnMods = []; // (config) => {}, then refreshSpawn()
+    this.scaleMods = []; // (enemies.mods) => {}, then applyScaling()
     this.growth = ['level', 'xp', 'picks', 'perks', 'purse', 'runes'];
     this.nightBanner = null;
     quests.onDone = (s) => this.siteDone(s);
@@ -204,7 +205,9 @@ export class Campaign {
       // each new-game+ cycle lets one more creature strike at once (two more at most)
       attackers: (D.attackers || 3) + Math.min(2, this.save.cycle),
       chapter: this.save.cycle ? CHAPTERS.length : this.save.chapter,
+      speed: 1,
     };
+    for (const f of this.scaleMods) f(this.enemies.mods);
   }
 
   // the hunter's stats: levels and perks, then whatever the other systems add (relics, forge...)

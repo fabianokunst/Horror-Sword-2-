@@ -154,6 +154,7 @@ export class Enemies {
     e.maxHp = e.hp = e.T.hp * M.hp;
     e.dmg = e.T.dmg * M.dmg;
     e.souls = e.T.souls;
+    e.speedMul *= M.speed ?? 1;
     if (e.T.boss) e.poiseMax = 14;
     else if (e.T.tough) e.poiseMax = e.T.poise || 6;
     if (!e.T.boss && (elite ?? Math.random() < M.elite)) this.makeElite(e, typeof elite === 'string' ? elite : rollAffix(e.type, M.chapter));

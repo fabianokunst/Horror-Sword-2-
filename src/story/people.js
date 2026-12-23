@@ -42,6 +42,7 @@ const person = (o) => () => {
     R.add(ellipsoid([0, 1.675, 0.075], [0.035, 0.022, 0.025], c, { w: 6, h: 4 }), 'head');
   }
   if (ht === 'hat') R.prop('head', (g) => { cyl(g, 0.23, 0.23, 0.02, 10, c, 0, 1.9, 0); cyl(g, 0.1, 0.13, 0.15, 8, c, 0, 1.975, 0); cyl(g, 0.134, 0.134, 0.035, 8, band, 0, 1.925, 0); });
+  if (ht === 'tall') R.prop('head', (g) => { cyl(g, 0.19, 0.19, 0.02, 10, c, 0, 1.9, 0); cyl(g, 0.13, 0.12, 0.3, 9, c, 0, 2.05, 0); cyl(g, 0.128, 0.128, 0.05, 9, band, 0, 1.94, 0); });
   if (ht === 'fur') R.prop('head', (g) => { cyl(g, 0.1, 0.14, 0.2, 8, c, 0, 1.97, -0.01, { rx: -0.1 }); cyl(g, 0.142, 0.142, 0.05, 8, band, 0, 1.895, 0); });
   if (ht === 'cap') R.prop('head', (g) => { cyl(g, 0.1, 0.13, 0.08, 8, c, 0, 1.93, -0.01); box(g, 0.16, 0.02, 0.09, c, 0, 1.9, 0.14, { rx: 0.15 }); });
   o.more?.(R);
@@ -108,6 +109,19 @@ const MODELS = {
     more(R) {
       R.add(tube(Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return { p: [Math.cos(a) * 0.075, 1.63, Math.sin(a) * 0.07 + 0.005], r: 0.022, c: 0xd8c890 }; }), { closed: true, segs: 5 }), ['neck']);
       R.add(tube([{ p: [0.05, 1.64, -0.06], r: 0.018, c: 0xd8c890 }, { p: [0.12, 1.9, -0.12], r: 0.018, c: 0xd8c890 }, { p: [0.1, 2.2, -0.12], r: 0.018, c: 0xd8c890 }], { segs: 5 }), ['neck', 'head']);
+    },
+  },
+  // the man with the umbrella (events.js): nobody in Borgo knows him, and nobody asks
+  stranger: {
+    w: 0.9, skin: 0xd8d0d0, top: 0x16141c, pants: 0x16141c, boot: 0x08080c, sleeve: 0x16141c, cuff: 0xe8e4f0, belt: 0x16141c, collar: 0xe8e4f0, mouth: 0x8a1424, hair: ['short', 0x0a0a10], brow: 0x0a0a10, eye: 0xf0e070, hat: ['tall', 0x0c0a12, 0x5a2a7a],
+    more(R) {
+      R.add(tube([{ p: [0, 1.06, -0.01], r: [0.17, 0.12], c: 0x16141c }, { p: [0, 0.75, -0.03], r: [0.2, 0.15], c: 0x16141c }, { p: [0, 0.45, -0.05], r: [0.2, 0.16], c: 0x100e16 }], { arc: [Math.PI / 2 + 0.5, Math.PI * 2.5 - 0.5], segs: 10 }), ['spine', 'hips', 'legL', 'legR']);
+      R.prop('chest', (g) => {
+        cyl(g, 0.014, 0.014, 1.5, 5, 0x6a5a3a, -0.28, 1.75, 0.12);
+        cyl(g, 0.1, 0.8, 0.26, 8, 0x1a1424, -0.28, 2.42, 0.12);
+        cyl(g, 0.8, 0.8, 0.02, 8, 0x5a2a7a, -0.28, 2.3, 0.12);
+        cyl(g, 0.01, 0.03, 0.16, 5, 0x6a5a3a, -0.28, 2.62, 0.12);
+      });
     },
   },
   // people met on the roads at night

@@ -1,11 +1,10 @@
-// Villagers caught on the roads at night: creatures close in on them and there is little time. Whoever is saved makes it
-// back to Borgo, where the square fills up again as the hunt goes on.
+// Villagers caught on the roads at night (events.js says when): creatures close in on them and there is little time.
+// Whoever is saved makes it back to Borgo, where the square fills up again as the hunt goes on.
 import { sfx } from '../audio.js';
 import { L } from '../i18n.js';
 import { Person } from './people.js';
 
 const LIFE = 26; // seconds a villager holds out with every creature still up
-const EVERY = [70, 120]; // seconds of night on the roads between two of them
 const HOME = [[-3, 104], [6, 114], [-8, 117], [9, 96], [-13, 106], [14, 112]]; // where the saved ones gather in Borgo
 const THANKS = [
   L('Achei que era o fim. Deus lhe pague, caçador!', 'I thought it was the end. God reward you, hunter!'),
@@ -32,12 +31,10 @@ export class Strays {
       return p;
     });
     this.now = null;
-    this.timer = 60;
   }
 
   start() {
     this.end();
-    this.timer = 55;
     for (const p of this.pool) p.show(false);
     this.crowd();
   }
@@ -49,16 +46,11 @@ export class Strays {
     this.G.hud.untrack('stray');
   }
 
-  // can one be met right now? (away from Borgo, no duel or other encounter going on)
-  get clear() {
-    const { G } = this, p = G.player.pos;
-    return !G.calm && G.isNight && !G.player.dead && !G.crypt?.inside && G.spawner.quiet <= 0 && !G.campaign.task.guard && !G.enemies.boss && Math.hypot(p.x, p.z - 110) > 48 && p.z > -140;
-  }
-
+  // someone cries out ahead; false if there is no place for it
   call() {
     const { G } = this, p = G.player, a = p.facing + rnd(-0.7, 0.7), r = rnd(24, 30);
     const at = G.world.openSpot(p.pos.x + Math.sin(a) * r, p.pos.z + Math.cos(a) * r, 1.2, 9);
-    if (!at) return;
+    if (!at) return false;
     const who = this.pool[Math.floor(Math.random() * this.pool.length)];
     who.place(at.x, at.z);
     who.show(true);
@@ -69,22 +61,17 @@ export class Strays {
       const e = q && G.enemies.spawnAt(kinds[Math.floor(Math.random() * kinds.length)], q.x, q.z, { elite: false });
       if (e) { e.keep = true; foes.push(e); }
     }
-    if (!foes.length) { who.show(false); return; }
+    if (!foes.length) { who.show(false); return false; }
     this.now = { who, foes, life: 1, t: 0, state: 'peril' };
     G.spawner.quiet = 6;
     G.hud.warn(L('Alguém grita por socorro!', 'Someone is crying for help!'));
     sfx.scream?.({ x: at.x, z: at.z });
+    return true;
   }
 
-  update(dt, s) {
+  update(dt) {
     const { G } = this, n = this.now;
-    if (!n) {
-      if (s.isNight && (this.timer -= dt) <= 0) {
-        this.timer = this.clear ? rnd(...EVERY) : 6;
-        if (this.clear) this.call();
-      }
-      return;
-    }
+    if (!n) return;
     n.t += dt;
     const { who } = n, up = n.foes.filter((e) => !e.dying && G.enemies.list.includes(e));
     if (n.state === 'peril') {
