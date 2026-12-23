@@ -3,7 +3,7 @@
 // meshes of every landmark (glowing windows, lamps and runes never block) and sampled against the terrain.
 // Trees are left out on purpose: forests would make the camera pump in and out all the time.
 import * as THREE from 'three';
-import { heightAt } from './world.js';
+import { heightAt, realmAt } from './world.js';
 
 const PAD = 0.35; // gap kept between the camera and what it hit
 const MIN = 0.25; // closest the camera gets to the head
@@ -79,6 +79,8 @@ export class CameraCollider {
 
   // How far from `from`, along the unit vector `dir`, the camera can sit (up to maxD).
   clear(from, dir, maxD) {
+    const realm = realmAt(from.x, from.z); // underground: rock, ceilings and columns (crypt/plan.js)
+    if (realm) return Math.max(MIN, realm.ray(from, dir, maxD + PAD) - PAD);
     let d = maxD;
     // hills: stop at the last sample above the ground
     for (let i = 1; i <= STEPS; i++) {

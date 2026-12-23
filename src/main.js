@@ -273,6 +273,7 @@ function openPanel(p) {
 // those systems and what they get to work with (extras.js)
 const G = {
   scene, world, enemies, player, hud, fx, inv, campaign, blade, interact, input, bus, hazards, texts, quests, openPanel,
+  look(yaw) { camYaw = prefs.iso ? IsoView.diagonal(yaw) : yaw; camPitch = 0.32; }, // turns the camera at once
   spawner: enemies.spawner, calm: false,
   get save() { return campaign.save; },
   get night() { return night; },
@@ -410,7 +411,8 @@ function openMap() {
   state = 'map';
   touch.show(false);
   worldMap.open({
-    title: `${campaign.tag} — ${campaign.chapter.title}`,
+    chart: G.crypt.chart, // the catacombs have a map of their own
+    title: G.crypt.inside ? G.crypt.label : `${campaign.tag} — ${campaign.chapter.title}`,
     goal: goal.text,
     hint: input.touch ? L('Toque para voltar', 'Tap to go back') : pads.active ? L('B ou ↓ para voltar', 'B or ↓ to go back') : L('M ou clique direito para voltar', 'M or right click to go back'),
   });
@@ -577,7 +579,7 @@ function updateSky(dt) {
   moonGlow.material.color.copy(bloodMoon ? C.moonR : C.moonB);
   moon.material.opacity = moonGlow.material.opacity = 1 - dayAmt * 0.85;
   sunDisc.position.copy(view.position).addScaledVector(sunDir, 420);
-  sunDisc.visible = elev > -0.15;
+  sunDisc.visible = elev > -0.15 && !G.crypt.inside;
 
   env.tint.set(1, bloodMoon && isNight ? 0.88 : 1, bloodMoon && isNight ? 0.9 : 1);
   Object.assign(env, { dayAmt, isNight, blood: bloodMoon, dt });
@@ -591,6 +593,7 @@ function updateWater(time) {
   // snapped to a 5 m grid so the waves (in world space) don't slide with the hunter
   water.position.set(Math.round(player.pos.x / 5) * 5, WATER, Math.round(player.pos.z / 5) * 5);
   waterTime.value = time;
+  water.visible = !G.crypt.inside;
 }
 
 // ------------------------------------------------------------------ audio derived from game state
@@ -629,7 +632,7 @@ function audioFrame(dt, time) {
     chatterT = 1.5 + Math.random() * 2.5;
     if (near.length) { const e = near[Math.floor(Math.random() * near.length)]; sfx.idle(e.type, e.pos); }
   }
-  updateAmbient(time, 1 - dayAmt, { danger: danger / 2.5, hp: player.hp / player.maxHp, blood: bloodMoon && wasNight, boss: !!enemies.boss });
+  updateAmbient(time, G.crypt.inside ? 1 : 1 - dayAmt, { cave: G.crypt.inside, danger: danger / 2.5, hp: player.hp / player.maxHp, blood: bloodMoon && wasNight, boss: !!enemies.boss });
 }
 
 // ------------------------------------------------------------------ main loop
@@ -749,7 +752,7 @@ function frame() {
       if (input.hit('Tab') || input.hit('KeyI')) { state = 'inv'; inv.open(); touch.show(false); }
     }
 
-    if (!(finalFight && enemies.boss)) dayT = (dayT + dt / CYCLE) % 1; // the final duel stays at midnight
+    if (!(finalFight && enemies.boss) && !G.crypt.inside) dayT = (dayT + dt / CYCLE) % 1; // the final duel stays at midnight
     const isNight = updateSky(dt);
     if (witch > 0) {
       // slow motion reads as a cold, drained picture
@@ -768,7 +771,7 @@ function frame() {
     player.update(dt, mv, world, time);
     // the swinging blade leaves a trail in the rune's (or the rank's) color
     if (player.anim.trail) fx.blade(player.anim.bladeBase, player.anim.bladeTip, blade.slashColor(player.attack?.combo === 2 || player.counter > 0 || !!player.art));
-    enemies.update(dt, { player, dayAmt, time, world, spawn: campaign.spawn });
+    enemies.update(dt, { player, dayAmt: G.crypt.inside ? 0 : dayAmt, time, world, spawn: campaign.spawn });
     blade.update(dt, state === 'play');
     world.update(player.pos.x, player.pos.z, time, dt);
 
@@ -787,11 +790,12 @@ function frame() {
       retryBtn.textContent = campaign.report.permadeath ? L('NOVA CAÇADA', 'NEW HUNT') : L('TENTAR NOVAMENTE', 'TRY AGAIN');
       deadUi.classList.remove('hidden');
     }
-    const label = `${campaign.tag} · ${night === 0 ? L('CREPÚSCULO', 'DUSK') : wasNight ? `${L('NOITE', 'NIGHT')} ${night}` : `${L('DIA', 'DAY')} ${night + 1}`}`;
-    goal = campaign.objective();
+    const label = G.crypt.inside ? G.crypt.label : `${campaign.tag} · ${night === 0 ? L('CREPÚSCULO', 'DUSK') : wasNight ? `${L('NOITE', 'NIGHT')} ${night}` : `${L('DIA', 'DAY')} ${night + 1}`}`;
+    goal = G.crypt.inside ? G.crypt.objective() : campaign.objective();
     const mapKey = input.touch ? L('MAPA', 'MAP') : `<b>${pads.active ? '↓' : 'M'}</b> ${L('MAPA', 'MAP')}`;
+    hud.chart = G.crypt.chart;
     hud.update(rawDt, { player, enemies, world, time: dayT, night, label, camYaw, objective: goal.text, target: goal.target, hunter: campaign.hunter, purse: campaign.save.purse || 0, mapKey, shrines: interact.shrines });
-    if ((marksT -= rawDt) <= 0) { marksT = 0.25; hud.marks = extras.flatMap((x) => x.marks?.() || []); }
+    if ((marksT -= rawDt) <= 0) { marksT = 0.25; hud.marks = extras.flatMap((x) => x.marks?.() || []).filter((m) => m.x > 600 === G.crypt.inside); }
     if (state === 'play' && campaign.save.picks > 0) openLevelUp();
     audioFrame(dt, time);
   } else {

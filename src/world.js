@@ -25,7 +25,17 @@ const nA = createNoise2D(mulberry32(1337));
 const nB = createNoise2D(mulberry32(7331));
 const nC = createNoise2D(mulberry32(4242));
 
-export const mapE = (x, z) => Math.hypot((x - MAP.cx) / MAP.ax, (z - MAP.cz) / MAP.az);
+// A closed place far away from the valley (the catacombs, crypt/plan.js) answers for its own ground: has(x, z),
+// open(x, z), height(x, z), ground(x, z), collide(pos, r), ray(from, dir, max) and route(from, to).
+let realm = null;
+export const setRealm = (r) => { realm = r; };
+export const realmAt = (x, z) => (realm && x > 600 && realm.has(x, z) ? realm : null);
+
+// 0 in the middle of the valley, 1 at its edge
+export const mapE = (x, z) => {
+  const r = realmAt(x, z);
+  return r ? (r.open(x, z) ? 0 : 2) : Math.hypot((x - MAP.cx) / MAP.ax, (z - MAP.cz) / MAP.az);
+};
 export const riverZ = (x) => 42 + Math.sin(x * 0.018) * 14 + Math.sin(x * 0.045 + 1) * 4;
 export const LAKE = { x: -150, z: -50, r: 30 };
 const RZ0 = riverZ(0);
@@ -78,6 +88,8 @@ const FLATS = [
 for (const f of FLATS) f.h ??= rawHeight(f.x, f.z);
 
 export function heightAt(x, z) {
+  const r = realmAt(x, z);
+  if (r) return r.height(x, z);
   let h = rawHeight(x, z);
   for (const f of FLATS) h = lerp(h, f.h, smooth(f.r + 12, f.r, Math.hypot(x - f.x, z - f.z)));
   h = lerp(h, -2.4, smooth(10, 4, Math.abs(z - riverZ(x))));
@@ -88,6 +100,8 @@ export function heightAt(x, z) {
 // walkable platforms (bridge deck) on top of the terrain
 const PLATFORMS = [];
 export function groundAt(x, z) {
+  const r = realmAt(x, z);
+  if (r) return r.ground(x, z);
   let h = heightAt(x, z);
   for (const p of PLATFORMS) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) h = Math.max(h, p.h(z));
   return h;
@@ -514,7 +528,9 @@ export class World {
           }
         }
       }
-    this.clamp(pos);
+    const r = realmAt(pos.x, pos.z);
+    if (r) r.collide(pos, radius);
+    else this.clamp(pos);
   }
 
   update(px, pz, time, dt = 0.016) {
