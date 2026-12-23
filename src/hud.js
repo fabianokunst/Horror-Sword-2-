@@ -417,18 +417,20 @@ export class Hud {
     w.hidden = false;
     const v = _wp.set(target.x, groundAt(target.x, target.z) + 2.5, target.z).applyMatrix4(camera.matrixWorldInverse);
     const W = innerWidth, H = innerHeight, m = Math.max(36, Math.min(W, H) * 0.08), top = Math.max(m, Math.min(W, H) * 0.16);
+    // above the name of a boss while its life bar is on screen
+    const low = this.el.boss.classList.contains('hidden') ? m : Math.max(m, 72 + Math.min(W, H) * 0.09);
     let sx = 0, sy = 0, edge = v.z > -0.5;
     if (!edge) {
       _ndc.copy(v).applyMatrix4(camera.projectionMatrix);
       sx = ((_ndc.x + 1) / 2) * W;
       sy = ((1 - _ndc.y) / 2) * H;
-      edge = sx < m || sx > W - m || sy < top || sy > H - m;
+      edge = sx < m || sx > W - m || sy < top || sy > H - low;
     }
     let ang = 0;
     if (edge) {
       // behind the camera: down at the bottom, on the side it lies
       const dx = v.z > -0.5 ? v.x : sx - W / 2, dy = v.z > -0.5 ? Math.max(0, -v.y) + v.z + 1 : sy - H / 2;
-      const t = Math.min((W / 2 - m) / (Math.abs(dx) || 1e-6), (dy < 0 ? H / 2 - top : H / 2 - m) / (Math.abs(dy) || 1e-6));
+      const t = Math.min((W / 2 - m) / (Math.abs(dx) || 1e-6), (dy < 0 ? H / 2 - top : H / 2 - low) / (Math.abs(dy) || 1e-6));
       sx = W / 2 + dx * t;
       sy = H / 2 + dy * t;
       ang = Math.atan2(dx, -dy);
