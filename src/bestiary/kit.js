@@ -31,9 +31,11 @@ export function still(e, c, face = e.facing) {
 // ------------------------------------------------------------------ the hunter's eyes
 const VIEW = 0.76; // half the angle of the third-person picture
 const EYES = 1.05; // the isometric view shows everything around: there, what counts is where the hunter faces
+const BACK = 1.5; // beyond this angle from where the camera looks, it is behind the hunter
 const FAR = 34;
 
-// Is the hunter looking at the creature? With the third-person camera, when it is on the screen.
+// Is the hunter looking at the creature? With the third-person camera, when it is on the screen and not behind the
+// hunter's back (what sneaks between the camera and the hunter is seen by the player, not by the hunter).
 export function seen(e, player) {
   const p = player.pos, d = flat(e.pos, p);
   if (d > FAR) return false;
@@ -41,6 +43,7 @@ export function seen(e, player) {
   const back = iso ? 0 : 4.5; // (the camera hangs behind the hunter)
   const x = e.pos.x - p.x + Math.sin(look) * back, z = e.pos.z - p.z + Math.cos(look) * back;
   if (Math.abs(wrap(Math.atan2(x, z) - look)) > (iso ? EYES : VIEW)) return false;
+  if (!iso && Math.abs(wrap(angleTo(p, e.pos) - look)) > BACK) return false;
   const nav = kit.G.enemies.nav;
   return !nav || d < 2 || nav.los(p.x, p.z, e.pos.x, e.pos.z);
 }
