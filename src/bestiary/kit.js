@@ -147,9 +147,9 @@ export function fade(e, alpha) {
 }
 
 // ------------------------------------------------------------------ the first meeting
-// Once per hunt and per kind, what the hunters of old wrote about it (T.tip).
+// Once per hunt and per kind, what the hunters of old wrote about it (T.tip). A fall rewinds the save, not the memory.
 export function buildTips(G) {
-  const { player: P, enemies: en, hud } = G;
+  const { player: P, enemies: en, hud } = G, told = new Set();
   let t = 0;
   en.ticks.push((dt) => {
     if ((t -= dt) > 0) return;
@@ -159,6 +159,8 @@ export function buildTips(G) {
     for (const e of en.list) {
       if (!e.T.tip || met[e.type] || e.dying || e.rise > 0 || flat(e.pos, P.pos) > 17) continue;
       met[e.type] = 1;
+      if (told.has(e.type)) continue;
+      told.add(e.type);
       hud?.toast(e.T.tip);
       t = 3;
       return;

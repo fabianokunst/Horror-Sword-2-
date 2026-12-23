@@ -37,7 +37,7 @@ function pumpkinMesh() {
 }
 
 function buildHorse() {
-  const C = { coat: 0x24202e, dark: 0x15131c, light: 0x3a3448, fire: 0xff7a18, hot: 0xffd050, hoof: 0x5a5060, tack: 0x6a1622, gold: 0xb08a38, bone: 0xd8cda4 };
+  const C = { coat: 0x3a3450, dark: 0x1e1b2a, light: 0x544a6a, fire: 0xff7a18, hot: 0xffd050, hoof: 0x5a5060, tack: 0x6a1622, gold: 0xb08a38, bone: 0xd8cda4 };
   const R = new Rig(0);
   R.bone('hBody', null, [0, 1.25, -0.7], [0, 1.3, 0.4]).bone('hNeck', 'hBody', [0, 1.45, 0.5]).bone('hHead', 'hNeck', [0, 2.05, 0.98], [0, 1.8, 1.45]);
   R.bone('hTail', 'hBody', [0, 1.45, -0.85], [0, 0.7, -1.25]);

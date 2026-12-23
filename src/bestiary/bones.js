@@ -20,7 +20,7 @@ import { kit, say, still, steer, rnd, HALF } from './kit.js';
 const BONE = 0xd8cda4, OLD = 0x9c8e68, DARK = 0x120e12, IRON = 0x6a6470, RUST = 0x8a4a26;
 const HEAP = 3.4, MEND = 0.95; // seconds as a heap, and getting up
 const OPEN = 3.6; // seconds with the shield knocked aside
-const ARM = 7; // what the shield arm can take from ordinary blows
+const ARM = 6; // what the shield arm can take from ordinary blows
 
 // ------------------------------------------------------------------ models
 function boneBody(R, eye) {
@@ -173,7 +173,7 @@ const guarding = (e) => !(e.open > 0 || e.stun > 0 || e.broken > 0 || e.frozen >
 const chest = (e, y = 0) => e.pos.clone().setY(centerY(e) + y);
 
 const SKELETON = {
-  model: () => 'skeleton', title: L('Esqueleto', 'Skeleton'), hp: 4, speed: 4.6, dmg: 13, range: 2.1, windup: 0.42, blood: 0xd8cda4, souls: 2,
+  model: () => 'skeleton', title: L('Esqueleto', 'Skeleton'), hp: 4, speed: 4.6, dmg: 11, range: 2.1, windup: 0.42, blood: 0xd8cda4, souls: 2,
   radius: 0.48, digs: true, turn: 2.6, gait: 1.7, loot: 0.18,
   tip: L('☠ Esqueleto: o escudo barra tudo pela frente. Golpe carregado, mergulho ou pelas costas — e quebre os ossos no chão!', '☠ Skeleton: its shield stops all from the front. Charged blow, plunge or from behind — and break the bones on the ground!'),
   onSpawn(e) { Object.assign(e, { arm: ARM, open: 0, heap: 0, mend: 0, rose: false, blocked: 0, blockT: 0, armT: 0 }); },
