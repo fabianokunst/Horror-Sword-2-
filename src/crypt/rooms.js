@@ -181,6 +181,7 @@ export function furnish(c) {
   for (const s of [-1, 1]) box(g, 0.16, 0.06, 20, 0xa8822c, s * 1.45, 0.025, 2);
   for (const s of [-1, 1]) for (const z of [-5.5, 1.5, 8.5]) c.column('throne', s * 8.4, z, 0.75);
   throne(F.at(g, 0, 0, -10.2, 0));
+  c.light('throne', 0, 6.4, -6.4, 0x9ab0e8, 3, 0); // a cold light from nowhere falls on whoever sits there
   for (const x of [-1.3, 0, 1.3]) c.block('throne', x, -10.4, 1);
   // the small coffin he kept at his side
   const k = F.at(g, 3.7, 0, -9.6, -0.2);
@@ -190,7 +191,8 @@ export function furnish(c) {
   for (let i = 0; i < 9; i++) box(k, 0.14, 0.1, 0.14, i % 2 ? 0xd8506c : 0xf4ecd8, (rnd() - 0.5) * 0.5, 1.03, (rnd() - 0.5) * 1.3, { ry: i });
   c.block('throne', 3.7, -10, 0.8); c.block('throne', 3.7, -9.1, 0.8);
   for (const s of [-1, 1]) {
-    for (const z of [-10, 10]) c.fire('throne', s * 11, z, WARM, 4.4, true);
+    c.fire('throne', s * 5.9, -9.2, WARM, 4.6, true);
+    c.fire('throne', s * 11, 10, WARM, 4.2, true);
     F.bones(g, s * 11.6, -3, rnd, 22, 1.4); F.bones(g, s * 11.4, 5, rnd, 18, 1.3); F.bones(g, s * 5, -11, rnd, 10, 0.8);
     for (const z of [-2, 5]) banner(g, s * 12.95, 7.4, z, -s * PI / 2, 0x4a1626, 1.5);
     for (const x of [3.6, 6.6]) banner(g, s * x, 7.6, -11.95, 0, 0x4a1626, 1.5);

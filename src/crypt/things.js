@@ -117,7 +117,9 @@ export function figure(p, who) {
   const s = C.pale, d = C.stone;
   box(p, 1.25, 0.25, 1.25, C.dark, 0, 0.12, 0);
   box(p, 1.0, 0.55, 1.0, d, 0, 0.5, 0);
-  box(p, 0.16, 0.2, 0.3, C.gold, 0, 0.62, 0.45, { glow: 0.9 }); // which way it looks, also readable from above
+  // which way it looks: an arrow at its feet, low enough to be read from above too (isometric view)
+  box(p, 0.16, 0.2, 0.3, C.gold, 0, 0.62, 0.45, { glow: 0.9 });
+  for (const [w, z] of [[0.62, 0.78], [0.42, 0.95], [0.2, 1.12]]) box(p, w, 0.1, 0.15, C.gold, 0, 0.08, z, { glow: 1.1 });
   const y = 0.78;
   cyl(p, 0.27, 0.46, 1.25, 7, s, 0, y + 0.62, 0);
   box(p, 0.72, 0.6, 0.4, s, 0, y + 1.5, 0);

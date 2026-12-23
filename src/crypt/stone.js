@@ -185,7 +185,9 @@ export function buildStone() {
     let mat;
     if (k === 'cap') mat = cutaway(ps1(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
     else mat = cutaway(lambert(0xffffff, { vertexColors: true, map: canvasTexture(32, TEX[k.split(':')[1]], 7) }));
-    root.add(q.mesh(mat));
+    const m = q.mesh(mat);
+    m.name = k;
+    root.add(m);
   }
   return root;
 }

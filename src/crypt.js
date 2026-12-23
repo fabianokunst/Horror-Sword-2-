@@ -12,7 +12,7 @@ import { glowSprite, basic } from './ps1.js';
 import { makeModel } from './characters.js';
 import { box, cyl } from './models.js';
 import { realm, ROOMS, ROOM, GATES, OX, OZ, T, W, H, WATER_Y, pillars, setGate, roomAt, roomOfTile, floorOf } from './crypt/plan.js';
-import { buildStone, cutView, cutaway } from './crypt/stone.js';
+import { buildStone, cutView } from './crypt/stone.js';
 import * as F from './crypt/things.js';
 import { furnish } from './crypt/rooms.js';
 import { KING, SIT, updateSpikes, clearSpikes } from './crypt/king.js';
@@ -25,7 +25,7 @@ import { L } from './i18n.js';
 const PI = Math.PI;
 const DOOR = { x: -102.9, z: 90 }; // the mausoleum's door in the valley, and where the hunter comes back out
 const BACK = { x: -101.6, z: 91.6, facing: PI / 2 };
-const START = { x: ROOM.stairs.cx, z: ROOM.stairs.z1 - 2.2 };
+const START = { x: ROOM.stairs.cx, z: ROOM.stairs.z1 - 3.6 };
 const FOES = ['skeleton', 'ghoul'], BOWS = ['archer', 'skeleton', 'ghoul'];
 const ORDER = F.HOURS;
 const WARM = 0xffa850, LAMP = 0xffc080;
@@ -71,7 +71,9 @@ export class Crypt {
     this.built = true;
     this.root = new THREE.Group();
     this.root.name = 'crypt';
-    this.root.add(buildStone());
+    const stone = buildStone();
+    this.caps = stone.getObjectByName('cap');
+    this.root.add(stone);
     this.rooms = {}; // what belongs to each room, hidden while it cannot be seen
     this.decos = {};
     this.uses = []; // { room, x, z, r, text() → string | null, use(), off() }
@@ -123,10 +125,10 @@ export class Crypt {
     return l;
   }
   halo(id, x, y, z, color, size, on = () => true) {
-    const s = glowSprite(color, size, 0.55);
+    const s = glowSprite(color, size, 0.32);
     s.position.set(x, y, z);
     this.rooms[id].add(s);
-    this.glows.push({ s, room: id, x, y, z, on, size, phase: Math.random() * 9 });
+    this.glows.push({ s, room: id, x, y, z, on, size: size * 0.75, phase: Math.random() * 9 });
   }
   torch(id, x, y, z, ry, power = 1, color = 0xff8a28) {
     F.sconce(this.deco(id), x, y, z, ry, color);
@@ -240,10 +242,10 @@ export class Crypt {
   }
   // the still water of the flooded passage
   water(ids) {
-    const mat = cutaway(basic(0x1c4a48, 1, { transparent: true, opacity: 0.62 }));
+    const mat = basic(0x1c4a48, 1, { transparent: true, opacity: 0.62 });
     mat.depthWrite = false;
     for (const id of ids) {
-      const r = ROOM[id], m = new THREE.Mesh(new THREE.PlaneGeometry(r.w * T, r.h * T).rotateX(-PI / 2), mat);
+      const r = ROOM[id], m = new THREE.Mesh(new THREE.PlaneGeometry(r.w * T, r.h * T, r.w, r.h).rotateX(-PI / 2), mat);
       m.position.set(r.cx, WATER_Y, r.cz);
       m.renderOrder = -1; // under the warning marks on the bottom, which have to be seen through it
       this.rooms[id].add(m);
@@ -255,7 +257,7 @@ export class Crypt {
     const { at: [i, j, w, h], span, kind } = GATES[id];
     const x = OX + (i + w / 2) * T, z = OZ + (j + h / 2) * T, len = (span === 'x' ? w : h) * T, r = roomOfTile(i, j);
     const y = Math.min(floorOf(r, x - 0.9, z - 0.9), floorOf(r, x + 0.9, z + 0.9));
-    const g = F.at(this.rooms[r.id], x, y, z, span === 'x' ? 0 : PI / 2);
+    const g = F.at(this.rooms[r.id], x, y, z, span === 'x' ? 0 : kind === 'crack' ? -PI / 2 : PI / 2);
     if (kind === 'door') { for (const s of [-1, 1]) { const leaf = F.at(g, (s * len) / 4, 0, 0); F.doorLeaf(leaf, s, len / 2 - 0.04, 5); } }
     else if (kind === 'crack') F.crackedWall(g, len, 3.9);
     else F.bars(g, len, 4.1);
@@ -396,7 +398,7 @@ export class Crypt {
     if (here === 'stairs' && pos.z > ROOM.stairs.z1 - 2.6 && !best) best = { d: 1, text: `⚰ ${SAY.leave}`, use: () => this.leave() };
     // the king's door
     const g = this.gates.royal;
-    if (g.shut && here === 'hub' && flat(g, pos) < 3.6 && !best) {
+    if (g.shut && here === 'hub' && flat(g, pos) < 4.4 && !best) {
       const n = (this.st.oss ? 0 : 1) + (this.st.queen ? 0 : 1);
       best = n ? { d: 1.5, text: `${SAY.locked} ${n} ${n > 1 ? SAY.halves : SAY.oneHalf}`, off: true, use: () => {} } : { d: 1.5, text: SAY.openDoor, use: () => this.openRoyal() };
     }
@@ -539,7 +541,7 @@ export class Crypt {
     for (const g of gates) this.gate(g, false);
     for (const t of this.tombs) if (key === 'oss') t.want = 1;
     sfx.reward();
-    this.G.hud.message(SAY.half[this.st.oss && this.st.queen ? 1 : 0], '', 4);
+    this.G.hud.message(SAY.seal, SAY.half[this.st.oss && this.st.queen ? 1 : 0], 4.5);
     this.after(1.2, () => this.save());
   }
 
@@ -773,7 +775,7 @@ export class Crypt {
     if (!this.st.box) { hud.message(SAY.rageTitle, SAY.rage, 4); return; }
     // he knows that tune
     e.listening = 4.5;
-    hud.message(SAY.listen, '', 5);
+    hud.message(SAY.tune, SAY.listen, 5);
     this.after(0.8, () => sfx.musicBox?.(1.4));
   }
   kingDown(e) {
@@ -808,11 +810,12 @@ export class Crypt {
     }
     const P = G.player.pos, room = roomAt(P.x, P.z) || this.room || ROOM.stairs, sees = SEES[room.id], cut = cutView(P), t = performance.now() / 1000;
     for (const r of ROOMS) this.rooms[r.id].visible = sees.has(r.id);
-    // the hunter's lantern: at the hip, strong in the dry rooms, choking down in the wet
+    this.caps.visible = !!cut; // the tops of the cut walls
+    // the hunter's lantern (held high and a little behind, so what is right in front does not burn out): strong in the dry rooms, choking down in the wet
     const want = room.wet ? 1.7 : room.id === 'throne' && this.king?.stage >= 2 ? 2.2 : 3.4;
     this.lampPower += (want - this.lampPower) * (1 - Math.exp(-dt * 1.5));
     const f = G.player.facing;
-    Object.assign(this.lamp, { x: P.x + Math.sin(f) * 0.5, y: P.y + 2.1, z: P.z + Math.cos(f) * 0.5, power: this.lampPower });
+    Object.assign(this.lamp, { x: P.x - Math.sin(f) * 0.35, y: P.y + 2.5, z: P.z - Math.cos(f) * 0.35, power: this.lampPower });
     for (const l of this.lights) {
       if (l.half) l.on = !this.halves[l.half].taken;
       else if (l.rest) l.on = !this.rested;
@@ -865,16 +868,16 @@ export class Crypt {
     if (!this.inside) return;
     const P = this.G.player.pos, room = roomAt(P.x, P.z) || this.room, k = 1 - Math.exp(-env.dt * 1.5);
     const wet = room?.wet ? 1 : 0, big = room?.id === 'throne' || room?.id === 'hub' ? 1 : 0, calm = this.st.king ? 1 : 0;
-    this.far = (this.far ?? 24) + ((wet ? 15 : big ? 36 : 27) - (this.far ?? 24)) * k;
+    this.far = (this.far ?? 24) + ((wet ? 15 : big ? 38 : 31) - (this.far ?? 24)) * k;
     env.sky.set(wet ? 0x04100f : 0x07050d);
     env.fog.near = wet ? 2 : 5;
     env.fog.far = this.far;
     Object.assign(env.mist, { x: P.y + 60, y: 7, z: 1, w: 2.4 });
     env.sun.color.set(calm ? 0xb09a80 : 0x6a6a98);
-    env.sun.intensity = 0.34 + calm * 0.15;
+    env.sun.intensity = 0.42 + calm * 0.15;
     env.sun.position.set(P.x + 14, P.y + 60, P.z + 20);
     env.hemi.color.set(wet ? 0x3a6a68 : 0x5a5480);
-    env.hemi.intensity = wet ? 0.5 : 0.62 + calm * 0.2;
+    env.hemi.intensity = wet ? 0.55 : 0.9 + calm * 0.2;
     env.stars.material.opacity = 0;
     env.moon.material.opacity = env.moonGlow.material.opacity = 0;
     env.tint.set(1, 1, 1);
