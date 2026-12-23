@@ -302,21 +302,33 @@ const CREATURE = {
   },
 };
 const creature = (type) => CREATURE[type] || CREATURE.ghoul;
+// the voice of a creature from another module (src/bestiary/*.js): { die, attack, idle }, each (o, t) => ...
+export function registerVoice(type, v) { CREATURE[type] = v; }
 
 // ------------------------------------------------------------------ sound effects
 let pickN = 0, pickT = -9;
 const S = {
-  // whoosh + the runic blade's shimmer; the third hit of the combo is a heavy overhead
+  // whoosh + the runic blade's shimmer; the third hit of the combo is a heavy overhead; 3 charged sweep, 4 thrust, 5 plunge
   swing(t, combo = 0) {
     const o = out(null, 0.12);
-    if (combo === 2) {
+    if (combo === 3) {
+      noise(o, t, 'bandpass', 260, 2200, 0.42, 0.9, 1.4, 0.09);
+      noise(o, t + 0.05, 'lowpass', 900, 200, 0.4, 0.5, 1, 0.05);
+      osc(o, t, 'sine', 210, 60, 0.4, 0.35, 0.03);
+    } else if (combo === 4) {
+      noise(o, t, 'bandpass', 1400, 4800, 0.16, 0.8, 2.4, 0.02);
+    } else if (combo === 5) {
+      osc(o, t, 'sine', 150, 36, 0.45, 0.75, 0.002);
+      noise(o, t, 'lowpass', 1800, 90, 0.5, 0.7, 1, 0.002);
+      noise(o, t + 0.02, 'bandpass', 1500, 500, 0.12, 0.35, 1.5, 0.001);
+    } else if (combo === 2) {
       noise(o, t, 'lowpass', 400, 2600, 0.34, 0.5, 1.5, 0.06);
       osc(o, t, 'sine', 160, 55, 0.3, 0.25, 0.04);
     } else {
       const k = combo ? 1.2 : 1;
       noise(o, t, 'bandpass', 700 * k, 3200 * k, 0.2, 0.7, 1.8, 0.04);
     }
-    const b = (combo === 2 ? 1580 : 2100) * rnd(0.97, 1.03);
+    const b = (combo === 2 || combo === 3 ? 1580 : combo === 4 ? 2600 : 2100) * rnd(0.97, 1.03);
     osc(o, t + 0.02, 'sine', b, b * 1.01, 0.35, 0.04);
     osc(o, t + 0.02, 'sine', b * 1.503, b * 1.5, 0.28, 0.025);
   },
@@ -357,6 +369,70 @@ const S = {
     osc(o, t + 0.35, 'sine', 90, 30, 0.6, 0.7, 0.002);
     noise(o, t + 0.35, 'lowpass', 600, 80, 0.5, 0.5, 1, 0.002);
     S.bell(t + 1, 1);
+  },
+  // the charged blow has gathered all its strength: a rising hum that rings
+  charged(t) {
+    const o = out(null, 0.35);
+    osc(o, t, 'triangle', 330, 660, 0.18, 0.12, 0.05);
+    for (const [r, a] of [[1, 0.09], [1.5, 0.05], [2.76, 0.02]]) osc(o, t + 0.1, 'sine', 988 * r, 988 * r, 0.6, a, 0.002);
+  },
+  // steel on steel: a shot sent back, a blow on a shield or on armor
+  clang(t, pos) {
+    if (!free('clang', 0.05)) return;
+    const o = out(pos, 0.3), f = rnd(820, 980);
+    for (const [r, a, d] of [[1, 0.2, 0.5], [1.52, 0.14, 0.42], [2.37, 0.1, 0.3], [3.61, 0.06, 0.2]]) osc(o, t, 'square', f * r, f * r * 0.995, d, a * 0.5, 0.001);
+    noise(o, t, 'highpass', 5000, 3000, 0.06, 0.4, 0.8, 0.001);
+  },
+  // a creature's poise breaks: a crack, a gong and a sinking groan
+  poise(t, pos) {
+    const o = out(pos, 0.45);
+    noise(o, t, 'highpass', 2500, 1200, 0.1, 0.7, 0.8, 0.001);
+    osc(o, t, 'sine', 160, 48, 0.5, 0.6, 0.002);
+    for (const [r, a] of [[1, 0.16], [1.41, 0.1], [1.93, 0.08], [2.54, 0.05]]) osc(o, t, 'sine', 392 * r, 392 * r * 0.98, 1.1, a, 0.002);
+  },
+  // armor, crystal or ice flying to pieces
+  shatter(t, pos) {
+    if (!free('shatter', 0.06)) return;
+    const o = out(pos, 0.35);
+    noise(o, t, 'highpass', 4500, 7000, 0.3, 0.5, 0.7, 0.001);
+    for (let i = 0; i < 8; i++) osc(o, t + rnd(0, 0.22), 'triangle', rnd(1500, 4200), rnd(900, 1800), 0.09, 0.09, 0.001);
+  },
+  // an explosion: thump, roar, debris raining down
+  blast(t, pos) {
+    if (!free('blast', 0.07)) return;
+    const o = out(pos, 0.4);
+    osc(o, t, 'sine', 130, 30, 0.6, 0.95, 0.002);
+    noise(o, t, 'lowpass', 2600, 90, 0.9, 0.9, 1, 0.002);
+    for (let i = 0; i < 5; i++) noise(o, t + rnd(0.15, 0.7), 'bandpass', rnd(900, 2600), 500, 0.04, 0.22, 2, 0.001);
+  },
+  // something claws its way out of the ground
+  dig(t, pos) {
+    if (!free('dig', 0.12)) return;
+    const o = out(pos, 0.2);
+    for (let i = 0; i < 5; i++) noise(o, t + i * rnd(0.08, 0.16), 'lowpass', rnd(500, 1100), 120, 0.12, 0.5, 1.4, 0.004);
+    voice(o, t + 0.25, [70, 95, 62], 0.9, 0.45, 'o', { rough: 0.4, a: 0.15 });
+  },
+  // a whole pack is coming: war horn over a low drum
+  wave(t) {
+    const o = out(null, 0.6);
+    for (const m of [38, 45]) voice(o, t, [hz(m), hz(m + 0.4), hz(m)], 1.7, 0.42, 'o', { v2: 'u', sus: true, a: 0.18, rough: 0.12 });
+    for (const s of [0, 0.42, 0.84]) osc(o, t + s, 'sine', 92, 40, 0.36, 0.6, 0.003);
+  },
+  // the kill streak climbs a tier: a drum and a brighter chord each time
+  streak(t, tier = 0) {
+    const o = out(null, 0.35);
+    osc(o, t, 'sine', 120, 45, 0.35, 0.6, 0.002);
+    [62, 65, 69, 74].forEach((m, i) => osc(o, t + i * 0.035, 'sawtooth', hz(m + tier * 2), hz(m + tier * 2), 0.45, 0.035, 0.004));
+  },
+  // something good: a chest, a contract fulfilled, an encounter won
+  reward(t) {
+    const o = out(null, 0.5);
+    [69, 74, 78, 81, 86].forEach((m, i) => { osc(o, t + i * 0.07, 'triangle', hz(m), hz(m), 0.5, 0.14, 0.003); osc(o, t + i * 0.07, 'sine', hz(m + 12), hz(m + 12), 0.4, 0.05, 0.003); });
+  },
+  // coins (souls) changing hands
+  coins(t) {
+    const o = out(null, 0.2);
+    for (let i = 0; i < 4; i++) osc(o, t + i * rnd(0.04, 0.07), 'triangle', rnd(2600, 3600), rnd(2400, 3200), 0.12, 0.1, 0.001);
   },
   dodge(t) {
     const o = out(null, 0.05);
@@ -619,7 +695,7 @@ const S = {
     } else if (kind === 'tempestade') {
       thunder(out(null, 0.5), t, 0.9);
       noise(o, t, 'highpass', 4000, 1500, 0.12, 0.8, 0.8, 0.001);
-    } else if (kind === 'hemo') {
+    } else if (kind === 'sangria') {
       noise(o, t, 'bandpass', 300, 1400, 0.7, 0.7, 2, 0.08);
       voice(o, t, [180, 120], 0.9, 0.4, 'o', { v2: 'u', rough: 0.2 });
     } else if (kind === 'aurora') {
@@ -630,7 +706,15 @@ const S = {
 };
 
 export const sfx = {};
-for (const k in S) sfx[k] = (...a) => { if (ctx && !muted) S[k](ctx.currentTime + 0.005, ...a); };
+const publish = (k) => { sfx[k] = (...a) => { if (ctx && !muted) S[k](ctx.currentTime + 0.005, ...a); }; };
+for (const k in S) publish(k);
+// more effects from other modules: { name(t, ...args) { ... } }, played as sfx.name(...args). They are only called with
+// the audio running and unmuted; `synth` is the kit they are built with (out() opens a sound: position, reverb).
+export function registerSfx(fns) { for (const k in fns) { S[k] = fns[k]; publish(k); } }
+export const synth = {
+  out, osc, noise, voice, bell, organ, thunder, hiss, flutter, env, asr, lfo, gain, rnd, pick, hz, free,
+  get ctx() { return ctx; }, get noiseBuf() { return noiseBuf; }, get ambBus() { return ambBus; },
+};
 
 // ------------------------------------------------------------------ ambience
 function birds(t, pos, k) {

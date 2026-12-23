@@ -81,6 +81,15 @@
           <b class="rn-tg">†</b>
           <small>RUNA</small>
         </div>
+        <!-- outer ring: hold to charge a heavy blow; throw the item in hand (inventory.js shows which) -->
+        <div class="tb" data-key="Heavy" style="--dx: -1.75; --dy: 0" aria-label="Golpe carregado">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 17C6 8 13 4 21 5M8 20C10 13 15 9 21 9M17 2l4 3-2 4" /></svg>
+          <small>PESADO</small>
+        </div>
+        <div class="tb off" id="tbToss" data-key="KeyG" style="--dx: -0.875; --dy: -1.516" aria-label="Arremessar item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 18Q9 5 18 9M14 5l5 4-5 4" /><circle cx="5" cy="19" r="2" /></svg>
+          <small>LANÇAR</small>
+        </div>
       </div>
     </div>
 
@@ -94,14 +103,16 @@
         Com sua lâmina rúnica, sobreviva às noites e colha as almas das criaturas.
       </p>
       <div class="controls desk-only">
-        <span>WASD</span> mover &nbsp; <span>Mouse</span> câmera &nbsp; <span>Shift</span> correr &nbsp; <span>Espaço</span> pular<br />
-        <span>Clique Esq.</span> espada (combo x3) &nbsp; <span>Clique Dir. / Ctrl</span> esquiva &nbsp; <span>Q / F</span> besta de prata &nbsp; <span>R</span> travar alvo<br />
-        <span>V</span> Arte da lâmina (Fúria cheia) &nbsp; <span>1-6 / X / roda</span> trocar runa &nbsp; <span>C</span> câmera isométrica<br />
-        Vampiros queimam ao amanhecer · Olhos vermelhos: esquive no último instante e contra-ataque &nbsp; <span>Esc</span> pausa &nbsp; <span>M</span> mapa &nbsp; <span>N</span> som
+        <span>WASD</span> mover &nbsp; <span>Mouse</span> câmera &nbsp; <span>Shift</span> correr &nbsp; <span>Espaço</span> pular &nbsp; <span>E</span> usar &nbsp; <span>TAB</span> itens<br />
+        <span>Clique Esq.</span> combo da espada &nbsp; <span>Segurar</span> golpe carregado &nbsp; <span>No ar</span> mergulho &nbsp; <span>Após esquiva ou corrida</span> estocada<br />
+        <span>Clique Dir. / Ctrl</span> esquiva &nbsp; <span>Q / F</span> besta de prata &nbsp; <span>G</span> arremessar item &nbsp; <span>R</span> travar alvo<br />
+        <span>V</span> Arte da lâmina (Fúria cheia) &nbsp; <span>1-6 / X / roda</span> trocar runa &nbsp; <span>M</span> mapa &nbsp; <span>C</span> câmera isométrica &nbsp; <span>N</span> som<br />
+        Vampiros queimam ao amanhecer · Olhos vermelhos: esquive no último instante e contra-ataque
       </div>
       <div class="controls touch-only">
         <span>Lado esquerdo</span> mover &nbsp; <span>Lado direito</span> arrastar a câmera<br />
-        <span>Espada</span> segure para o combo &nbsp; <span>Esquiva</span> <span>Besta</span> <span>Pulo</span> <span>Correr</span> <span>Alvo</span><br />
+        <span>Espada</span> segure para o combo &nbsp; <span>Pesado</span> segure e solte: golpe carregado &nbsp; no ar: mergulho<br />
+        <span>Esquiva</span> <span>Besta</span> <span>Pulo</span> <span>Correr</span> <span>Alvo</span> &nbsp; <span>Lançar</span> arremessa o item escolhido<br />
         <span>Arte</span> com a Fúria cheia &nbsp; <span>Runa</span> troca o poder da lâmina &nbsp; <span>Minimapa</span> toque para o mapa do vale<br />
         Vampiros queimam ao amanhecer · Olhos vermelhos: esquive no último instante e contra-ataque
       </div>

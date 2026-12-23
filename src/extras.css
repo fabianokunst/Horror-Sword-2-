@@ -1,0 +1,55 @@
+/* HUD of the systems around the core: combat text, kill streak, the list of things going on under the objective */
+#combattext { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+#streak {
+  --sk: #f0d080;
+  position: absolute;
+  right: calc(var(--pad) + var(--sr));
+  top: calc(var(--pad) + var(--st) + var(--map) + clamp(34px, 5.4vmin, 62px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--sk);
+  text-shadow: 2px 2px 0 #000;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#streak.show { opacity: 1; }
+#streak b { font-family: 'Pirata One', serif; font-weight: normal; font-size: clamp(26px, 4.6vmin, 60px); line-height: 0.95; }
+#streak span { font-size: clamp(14px, 2vmin, 26px); letter-spacing: 2px; }
+#streak .sk-t { width: clamp(64px, 10vmin, 130px); height: 4px; margin-top: 3px; background: rgba(0, 0, 0, 0.6); }
+#streak .sk-t > div { height: 100%; margin-left: auto; background: var(--sk); }
+#streak.up b { animation: sk-pop 0.35s ease-out; }
+@keyframes sk-pop { from { transform: scale(1.8); } to { transform: scale(1); } }
+
+/* what else is going on: encounters, contracts, the night's omen (hud.js track) */
+#tracks { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; font-size: clamp(14px, 1.9vmin, 26px); line-height: 1.15; text-shadow: 2px 2px 0 #000; }
+#tracks:empty { display: none; }
+#tracks .tk { --tk: #90f0ff; color: #d8ccb8; transition: opacity 0.3s; }
+#tracks .tk i { font-style: normal; color: var(--tk); margin-right: 0.35em; }
+#tracks .tk b { font-weight: normal; color: var(--tk); }
+#tracks .tk .tk-bar { display: inline-block; vertical-align: middle; width: clamp(50px, 8vmin, 110px); height: 5px; margin-left: 0.5em; background: rgba(0, 0, 0, 0.65); outline: 1px solid #5a4a30; }
+#tracks .tk .tk-bar[hidden] { display: none; }
+#tracks .tk .tk-bar > div { height: 100%; background: var(--tk); }
+
+/* markers of the tracked things in the 3D view, like the objective's but smaller */
+.pin { --tk: #90f0ff; position: absolute; left: 0; top: 0; width: 0; height: 0; color: var(--tk); text-shadow: 2px 2px 0 #000; font-size: clamp(13px, 2vmin, 22px); opacity: 0.85; }
+.pin[hidden] { display: none; }
+.pin i, .pin span, .pin .wp-arrow { position: absolute; left: 0; top: 0; translate: -50% -50%; font-style: normal; white-space: nowrap; }
+.pin i { font-size: 1.25em; }
+.pin span { top: 1.15em; color: #e8dcc8; }
+.pin.flip span { top: -1.15em; }
+.pin .wp-arrow { display: none; font-weight: normal; font-size: 0.8em; transform-origin: 50% 50%; }
+.pin.edge .wp-arrow { display: block; }
+
+#toast.warn { color: #ff7060; font-size: clamp(17px, 2.7vmin, 36px); }
+
+/* poise of the creature on the big health bar */
+#boss .bar.poise { height: clamp(3px, 0.45vmin, 6px); width: 70%; margin: 2px auto 0; border-width: 1px; }
+#poiseFill { background: #f0d080; width: 0; }
+#boss.broken .bar.poise > div { background: #fff; }
+#boss.phased .bar.poise::before, #boss.phased .bar.poise::after { content: none; }
+
+@media (orientation: portrait) {
+  #streak { top: calc(var(--pad) + var(--st) + var(--map) + 44px); }
+}

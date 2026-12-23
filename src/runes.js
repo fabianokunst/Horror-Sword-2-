@@ -18,6 +18,7 @@ const GAIN = { hit: 7, counter: 11, kill: 6, perfect: 25 };
 const BEASTS = new Set(['ghoul', 'wolf', 'bat']); // flesh that burns best
 const undead = (e) => !!(e.burns ?? e.T.burns); // what the sun burns, holy light burns too
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const mighty = (def) => def.counter || def.by === 'heavy' || def.by === 'plunge'; // blows that work a rune twice as hard
 
 export const RUNES = {
   aco: {
@@ -39,7 +40,7 @@ export const RUNES = {
   },
   tempestade: {
     name: L('Tempestade', 'Tempest'), glyph: '↯', color: 0xa080ff, finisher: 0xe0d0ff, note: 76, move: 'slam',
-    desc: L('O 3º golpe do combo e os contra-ataques soltam raios que pulam entre as criaturas.', 'The 3rd combo hit and counters release lightning that jumps between creatures.'),
+    desc: L('O 3º golpe do combo, os golpes carregados e os contra-ataques soltam raios que pulam entre as criaturas.', 'The 3rd combo hit, charged blows and counters release lightning that jumps between creatures.'),
     art: L('Juízo dos Céus', 'Judgment from Above'), artDesc: L('raios caem sobre as criaturas em volta', 'lightning strikes the creatures around you'),
     master: L('os raios atordoam quem atingem', 'the lightning stuns whoever it hits'),
   },
@@ -79,6 +80,7 @@ export class Blade {
     this.dmgMul = () => 1; // main.js: the holy water doubles the Artes too
     this.keyName = () => 'V'; // main.js: V, RT or ARTE, whatever the hunter plays with
     this.onFire = null; // main.js: hitstop and shake when an Arte lands (gets the number of creatures hit)
+    this.onArt = null; // main.js: (id, reach) so an Arte also strikes the breakable things around (extras.js swing)
     this.dirty = true;
     this.shownFury = -1;
     this.buildHud();
@@ -210,7 +212,7 @@ export class Blade {
   strike(e, def) {
     const id = this.id, pow = this.pow(), lvl = this.level(), E = this.enemies;
     if (id === 'brasa') E.ignite(e, 0.9 * pow * (BEASTS.has(e.type) ? 1.5 : 1), 3, lvl >= 3);
-    else if (id === 'geada') E.chill(e, def.counter ? 2 : 1, 1.4 * pow, lvl >= 3);
+    else if (id === 'geada') E.chill(e, mighty(def) ? 2 : 1, 1.4 * pow, lvl >= 3);
     else if (id === 'aurora') E.seal(e, 6, { dmg: 2.2 * pow, r: 4, chain: lvl >= 3 });
     else if (id === 'sangria' && !this.player.dead) this.player.heal(1.5 * pow);
   }
@@ -219,7 +221,7 @@ export class Blade {
   afterSwing(struck, def, combo) {
     if (!struck.length) return;
     this.gain(Math.min(3, struck.length) * (def.counter ? GAIN.counter : GAIN.hit));
-    if (this.id === 'tempestade' && (combo === 2 || def.counter)) this.chain(struck, def.dmg * 0.7 * this.pow());
+    if (this.id === 'tempestade' && (combo === 2 || mighty(def))) this.chain(struck, def.dmg * 0.7 * this.pow());
   }
 
   // lightning jumps from the creature struck to the nearest others (2 jumps at level I, one more per level)
@@ -237,7 +239,7 @@ export class Blade {
       const a = from.pos.clone().setY(centerY(from)), b = best.pos.clone().setY(centerY(best));
       this.fx.lightning(a, b, 0xd0c0ff);
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1;
-      E.damage(best, dmg, dx / d, dz / d, 3);
+      E.damage(best, dmg, dx / d, dz / d, 3, 'zap');
       if (lvl >= 3) E.daze(best, 0.6);
       done.add(best);
       from = best;
@@ -299,13 +301,13 @@ export class Blade {
     sfx.art(id);
     switch (id) {
       case 'aco':
-        around(4.8, (e, ux, uz) => E.damage(e, this.artDmg(5, id), ux, uz, 14));
+        around(4.8, (e, ux, uz) => E.damage(e, this.artDmg(5, id), ux, uz, 14, 'art'));
         fx.ring(foot, color, 5.2, 0.35);
         fx.ring(foot, 0xffffff, 3.4, 0.25);
         spray(36, (i) => at((i / 36) * Math.PI * 2, 3.2, 1.1), [color, 0xffffff], { speed: 4, up: 0.5, gravity: 0, life: 0.35, size: 0.12 });
         break;
       case 'brasa':
-        around(6.5, (e, ux, uz) => { E.damage(e, this.artDmg(4, id), ux, uz, 12); E.ignite(e, 1.5 * pow, 5, lvl >= 3); });
+        around(6.5, (e, ux, uz) => { E.damage(e, this.artDmg(4, id), ux, uz, 12, 'art'); E.ignite(e, 1.5 * pow, 5, lvl >= 3); });
         fx.ring(foot, 0xff6a1a, 7, 0.55);
         fx.ring(foot, 0xffd040, 4.6, 0.4);
         spray(48, (i) => at((i / 48) * Math.PI * 2, 2 + (i % 3)), [0xff6a1a, 0xffd040, 0xff3010], { speed: 4, up: 6, gravity: 3, life: 0.8, size: 0.2 });
@@ -321,7 +323,7 @@ export class Blade {
           const top = new THREE.Vector3(e.pos.x + (Math.random() - 0.5) * 3, e.pos.y + 16, e.pos.z + (Math.random() - 0.5) * 3);
           fx.lightning(top, e.pos.clone().setY(centerY(e)), 0xe0d8ff, 0.4);
           fx.ring(e.pos, 0xb090ff, 2.4, 0.3);
-          E.damage(e, this.artDmg(6, id), 0, 0, 2);
+          E.damage(e, this.artDmg(6, id), 0, 0, 2, 'art');
           E.daze(e, 1.2);
           hits++;
         }
@@ -334,7 +336,7 @@ export class Blade {
         // a cone ahead (and anything right next to the hunter)
         around(11, (e, ux, uz, d) => {
           if (d > 3 && ux * fxv + uz * fzv < 0.55) return false;
-          E.damage(e, this.artDmg(3.5, id), ux, uz, 6);
+          E.damage(e, this.artDmg(3.5, id), ux, uz, 6, 'art');
           E.freeze(e, 3 * pow, lvl >= 3);
         });
         fx.ring(foot, 0x80e0ff, 3.5, 0.4);
@@ -345,7 +347,7 @@ export class Blade {
         // sealed first, so a creature the flash kills bursts too; blinded after the blow (a blow resets the stun)
         around(14, (e, ux, uz) => {
           E.seal(e, 6, { dmg: 2.2 * pow, r: 4, chain: lvl >= 3 });
-          E.damage(e, this.artDmg(4, id) * (undead(e) ? 1.5 : 1), ux, uz, 8);
+          E.damage(e, this.artDmg(4, id) * (undead(e) ? 1.5 : 1), ux, uz, 8, 'art');
           E.daze(e, 1.5);
           if (undead(e)) E.ignite(e, 1.2 * pow, 4);
         });
@@ -356,6 +358,7 @@ export class Blade {
     }
     // a coffin in reach takes the Arte like a heavy blow
     this.world?.hitCoffins?.(p, { range: 5, arc: -1, dmg: this.artDmg(4, id) }, fx);
+    this.onArt?.({ range: 5, arc: -1, dmg: this.artDmg(4, id), by: 'art' });
     this.onFire?.(hits, id);
     return hits;
   }
@@ -384,7 +387,7 @@ export class Blade {
         if (e.dying || w.hit.has(e)) continue;
         if (Math.hypot(e.pos.x - fx, e.pos.z - fz) > WAVE.reach * grow + e.T.radius || Math.abs(centerY(e) - m.y) > 2.6) continue;
         w.hit.add(e);
-        this.enemies.damage(e, w.dmg, w.dx, w.dz, 10);
+        this.enemies.damage(e, w.dmg, w.dx, w.dz, 10, 'art');
         if (!this.player.dead) this.player.heal(w.heal);
       }
       this.fx.burst(new THREE.Vector3(fx, m.y, fz), Math.random() < 0.5 ? 0xff2040 : 0x900818, 2, { speed: 1.5, up: 0.5, gravity: 4, life: 0.4, size: 0.14, spread: 2 * grow });

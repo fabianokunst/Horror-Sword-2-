@@ -22,9 +22,9 @@ npm test         # ~30 s: monta uma cópia de desenvolvimento, joga no Chrome se
 
 [`tests/smoke.mjs`](tests/smoke.mjs) gera um build de desenvolvimento numa pasta temporária (mantém o gancho `window.__hs`), serve numa porta livre e joga no Chrome instalado (variável `CHROME_PATH` para escolher outro). Falha se houver qualquer erro na página ou se quebrar: início da caçada, vez de atacar, aviso de golpe, esquiva perfeita e contra-ataque, runas (efeitos dos golpes e Arte), trilha da espada e criaturas mortas caídas no chão, trava de alvo, colisão da câmera, a vista isométrica (ângulo certo e a silhueta do caçador aparecendo através de uma casa), criaturas contornando uma casa, a rota até o objetivo (pelas estradas e pela ponte) com o marcador na tela, o mapa do vale (abrir e fechar no teclado, no controle e no toque, com a caçada pausada) e o layout dos botões de toque. Como usa pasta e porta próprias, várias sessões podem rodar ao mesmo tempo. As páginas do teste ignoram controles de verdade ligados ao computador (o Chrome sem janela também os enxerga e um botão apertado iniciaria a caçada sozinho); o teste do controle usa um controle simulado.
 
-### Publicar (GitHub Pages)
+### Publicar
 
-Cada push na `main` roda [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), que faz o build, roda o `npm test` e só então publica o `dist/` em https://fabianokunst.github.io/horror-sword/. Se o teste falhar, o site continua na versão anterior. Pull requests rodam build e teste, sem publicar. O `vite.config.js` usa `base: './'`, então o build funciona em qualquer subcaminho. Em **Settings → Pages → Build and deployment → Source** precisa estar **GitHub Actions** (com "Deploy from a branch" o Pages serve o código-fonte cru: tela sem CSS e jogo parado).
+`npm run build` gera a pasta `dist/`, que roda em qualquer servidor de arquivos estáticos. O `vite.config.js` usa `base: './'`, então o build funciona em qualquer subcaminho.
 
 ## Controles
 

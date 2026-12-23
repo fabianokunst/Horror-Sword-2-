@@ -277,7 +277,7 @@ export class WorldMap {
     this.base = paintSheet(w);
   }
 
-  // s: { player, target, path, coffins, shrines, night, merchant, time }
+  // s: { player, target, path, coffins, shrines, night, merchant, marks, time }
   draw(s) {
     if (!this.isOpen) return;
     if (Math.abs(this.canvas.getBoundingClientRect().width - this.size) > 0.5 || !this.base) this.build();
@@ -306,6 +306,7 @@ export class WorldMap {
         g.beginPath(); g.moveTo(sx - r, sy - r); g.lineTo(sx + r, sy + r); g.moveTo(sx + r, sy - r); g.lineTo(sx - r, sy + r); g.stroke();
       }
     }
+    for (const m of s.marks || []) glyph(m.glyph, m.x, m.z, m.color || '#5a2a8a', m.size || 22);
     // the way there, in red ink, marching toward the objective
     if (s.path && s.path.length > 1) {
       g.save();

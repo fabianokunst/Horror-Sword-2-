@@ -1,6 +1,6 @@
 // Settings panel: video presets and the retro image filters, plus controls (third-person or isometric view,
 // camera sensitivity, inverted Y),
-// sound volumes and the map aids (minimap turning with the camera, objective marker). Everything is edited live
+// sound volumes, the map aids (minimap turning with the camera, objective marker) and the damage numbers. Everything is edited live
 // and persisted in localStorage.
 import { L } from './i18n.js';
 
@@ -74,9 +74,10 @@ const SECTIONS = [
     { key: 'invertY', label: L('Inverter eixo vertical', 'Invert vertical axis'), toggle: true, pref: true },
     { key: 'vibrate', label: L('Vibração (celular e controle)', 'Vibration (phone and controller)'), toggle: true, pref: true },
   ]],
-  [L('Mapa', 'Map'), [
+  [L('Mapa e tela', 'Map and screen'), [
     { key: 'mapRotate', label: L('Minimapa gira com a câmera', 'Minimap turns with the camera'), toggle: true, pref: true },
     { key: 'waypoint', label: L('Marcador do objetivo na tela', 'Objective marker on screen'), toggle: true, pref: true },
+    { key: 'numbers', label: L('Números de dano', 'Damage numbers'), toggle: true, pref: true },
   ]],
   [L('Som', 'Sound'), [
     { key: 'vMusic', label: L('Música', 'Music'), pref: true },
@@ -86,7 +87,7 @@ const SECTIONS = [
 ];
 const CONTROLS = SECTIONS.flatMap(([, list]) => list);
 const VIDEO = CONTROLS.filter((c) => !c.pref);
-const PREFS = { view: 'third', sens: 100, invertY: false, vibrate: true, mapRotate: true, waypoint: true, vMusic: 100, vSfx: 100, vAmb: 100 };
+const PREFS = { view: 'third', sens: 100, invertY: false, vibrate: true, mapRotate: true, waypoint: true, numbers: true, vMusic: 100, vSfx: 100, vAmb: 100 };
 
 function defaults() {
   const { id, name, ...v } = PRESETS[0];

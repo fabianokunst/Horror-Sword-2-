@@ -5,6 +5,7 @@ export class Input {
     this.pressed = new Set();
     this.dx = 0;
     this.dy = 0;
+    this.held = false; // the left mouse button is down (main.js charges a blow with it)
     this.locked = false;
     this.onLockChange = null;
     // touch mode: fed by TouchControls instead of keyboard / pointer lock
@@ -21,7 +22,8 @@ export class Input {
       if (e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => { this.keys.clear(); this.held = false; });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.held = false; });
     // whichever pointer was used last decides the control scheme (touch laptops, iPad + trackpad)
     addEventListener('pointerdown', (e) => this.setTouch(e.pointerType !== 'mouse'), true);
     addEventListener('pointermove', (e) => {
@@ -40,7 +42,9 @@ export class Input {
     });
     addEventListener('mousedown', (e) => {
       if (this.ui && e.button === 0) return;
-      if (this.locked || this.freeLook) this.pressed.add('Mouse' + e.button);
+      if (!this.locked && !this.freeLook) return;
+      this.pressed.add('Mouse' + e.button);
+      if (e.button === 0) this.held = true;
     });
     // the mouse wheel cycles the sword runes: one step per notch (a trackpad's stream of events is spaced out)
     this.wheelAt = 0;

@@ -469,6 +469,27 @@ export class World {
     return null;
   }
 
+  // Is there room for something `pad` metres around (x, z)? Dry ground inside the valley, nothing in the way.
+  clearAt(x, z, pad = 0.6) {
+    if (mapE(x, z) > 0.86 || groundAt(x, z) < WATER + 0.3) return false;
+    const cx = Math.floor(x / 16), cz = Math.floor(z / 16);
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++)
+        for (const o of this.grid.get(cx + dx + ',' + (cz + dz)) || []) if (o.r && Math.hypot(o.x - x, o.z - z) < o.r + pad) return false;
+    return true;
+  }
+
+  // The open spot nearest to (x, z), so that nothing is set down inside a wall or a tree; null if there is none.
+  openSpot(x, z, pad = 1, max = 14) {
+    if (this.clearAt(x, z, pad)) return { x, z };
+    for (let r = 0.7; r <= max; r += 0.7)
+      for (let i = 0, n = Math.ceil(r * 5); i < n; i++) {
+        const a = (i / n) * Math.PI * 2, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+        if (this.clearAt(px, pz, pad)) return { x: px, z: pz };
+      }
+    return null;
+  }
+
   clamp(pos) {
     const e = mapE(pos.x, pos.z), max = 0.9;
     if (e > max) {

@@ -4,6 +4,8 @@
 // - standing: a fencing guard that breathes and shifts its weight; after a few quiet seconds the blade twirls and
 //   comes to rest on the shoulder;
 // - sword combo: keyframed whole-body swings (wind-up, whip, follow-through, recovery) with a step into each one;
+// - the other blows (player.js): the blade held back and trembling while it charges, the wide sweep it lets go, the
+//   thrust out of a dodge, the plunge from the air;
 // - the Artes (runes.js), roll, jump/fall/landing, crossbow quick-draw, hit flinch, the scream's daze, swimming
 //   and the death (stagger, knees, collapse face down);
 // - secondary motion on springs: coat tail and scarf.
@@ -75,14 +77,48 @@ const REC2 = {
   'armL.x': -0.35, 'armL.z': 0.25, 'foreL.x': -0.7,
   'legL.x': -0.45, 'shinL.x': 0.55, 'legR.x': 0.4, 'shinR.x': 0.4, 'footR.x': 0.2, 'hips.py': -0.12,
 };
+// charged: coiled low, blade far behind; then the whole body unwinds into a sweep that ends past the left hip
+const COIL3 = {
+  'hips.y': -0.45, 'spine.y': -0.4, 'chest.y': -0.5, 'neck.y': 0.5, 'head.y': 0.6, 'spine.x': 0.25, 'neck.x': -0.1,
+  'armR.x': -1.15, 'armR.y': -1.75, 'armR.z': -0.1, 'foreR.x': -0.35, 'handR.x': 0.15, 'handR.z': -0.2,
+  'armL.x': -1.0, 'armL.z': 0.1, 'foreL.x': -1.2,
+  'legL.x': -0.55, 'shinL.x': 0.75, 'legL.z': 0.12, 'legR.x': 0.4, 'shinR.x': 0.7, 'legR.z': -0.14, 'footR.x': 0.2, 'hips.py': -0.24,
+};
+const SWEEP3 = {
+  'hips.y': 0.5, 'spine.y': 0.45, 'chest.y': 0.6, 'neck.y': -0.5, 'head.y': -0.7, 'spine.x': 0.3, 'spine.z': 0.1,
+  'armR.x': -1.4, 'armR.y': 1.55, 'armR.z': 0, 'foreR.x': -0.03, 'handR.x': 0, 'handR.z': 0.45,
+  'armL.x': 0.8, 'armL.z': 0.9, 'foreL.x': -0.25,
+  'legL.x': 0.55, 'shinL.x': 0.4, 'footL.x': 0.5, 'legR.x': -0.85, 'shinR.x': 0.95, 'hips.py': -0.28,
+};
+// thrust: everything behind the point of the blade
+const POINT4 = {
+  'hips.y': 0.55, 'spine.y': 0.35, 'chest.y': 0.4, 'neck.y': -0.5, 'head.y': -0.6, 'spine.x': 0.35, 'neck.x': -0.3,
+  'armR.x': -1.62, 'armR.y': 0.0, 'armR.z': 0, 'foreR.x': -0.02, 'handR.x': 0.02, 'handR.z': 0,
+  'armL.x': 0.9, 'armL.z': 0.5, 'foreL.x': -0.2,
+  'legR.x': -1.05, 'shinR.x': 1.0, 'legL.x': 0.85, 'shinL.x': 0.35, 'footL.x': 0.6, 'legL.z': 0, 'legR.z': 0, 'hips.py': -0.36,
+};
+const DRAW4 = { ...POINT4, 'hips.y': -0.3, 'spine.y': -0.2, 'chest.y': -0.3, 'neck.y': 0.3, 'head.y': 0.3, 'armR.x': -0.9, 'armR.y': -0.35, 'foreR.x': -1.35, 'handR.x': 0.6, 'hips.py': -0.2 };
+// the dive: blade over the head, point down, legs tucked
+export const DIVE = {
+  'spine.x': -0.15, 'chest.x': -0.1, 'neck.x': 0.35, 'head.x': 0.2,
+  'armR.x': -2.6, 'armR.y': 0.25, 'foreR.x': -0.9, 'handR.x': 1.5, 'armL.x': -2.5, 'armL.z': -0.35, 'foreL.x': -0.9,
+  'legL.x': -1.3, 'shinL.x': 1.9, 'legR.x': -0.7, 'shinR.x': 1.7, 'footL.x': 0.4, 'footR.x': 0.4,
+};
+const STUCK5 = { ...SLAM2, 'hips.py': -0.48, 'spine.x': 0.75, 'armR.x': -1.3, 'armL.x': -1.4, 'foreR.x': -0.2, 'handR.x': 0.5 };
+const DIVE_P = Object.entries(DIVE).map(([k, v]) => [...k.split('.'), v]);
+const COIL_P = Object.entries(COIL3).map(([k, v]) => [...k.split('.'), v]);
+
 const SWING = [
   clip([[0, WIND0], [0.24, WIND0], [0.52, STRIKE0, E.whip], [0.72, { 'armR.y': 1.5, 'armR.x': -1.3, 'chest.y': 0.45, 'foreR.x': -0.45, 'handR.z': 0.5 }, E.out3], [1, REC0]]),
   clip([[0, WIND1], [0.24, WIND1], [0.52, STRIKE1, E.whip], [0.72, { 'armR.y': -1.6, 'armR.x': -1.35, 'chest.y': -0.52, 'foreR.x': -0.35 }, E.out3], [1, REC1]]),
   clip([[0, WIND2], [0.32, WIND2], [0.5, SLAM2, E.in3], [0.72, { 'hips.py': -0.3, 'armR.x': -1.7, 'spine.x': 0.5 }, E.out], [1, REC2]]),
+  clip([[0, COIL3], [0.16, COIL3], [0.42, SWEEP3, E.whip], [0.66, { 'armR.y': 1.9, 'armR.x': -1.15, 'chest.y': 0.75, 'foreR.x': -0.35 }, E.out3], [1, REC0]]),
+  clip([[0, DRAW4], [0.14, DRAW4], [0.4, POINT4, E.whip], [0.66, { 'armR.x': -1.6, 'hips.py': -0.32 }, E.out], [1, REC0]]),
+  clip([[0, STUCK5], [0.35, STUCK5], [1, REC2, E.out]]),
 ];
 // fraction of each swing spent blending into its wind-up, and the stretch that leaves a blade trail
-const SWING_IN = [0.24, 0.24, 0.32];
-const SWING_TRAIL = [[0.22, 0.72], [0.22, 0.72], [0.36, 0.62]];
+const SWING_IN = [0.24, 0.24, 0.32, 0.1, 0.12, 0.1];
+const SWING_TRAIL = [[0.22, 0.72], [0.22, 0.72], [0.36, 0.62], [0.12, 0.66], [0.1, 0.55], [0, 0.1]];
 
 // ------------------------------------------------------------------ Artes (runes.js), keyed in seconds
 const SPIN_PREP = {
@@ -248,7 +284,7 @@ export class HunterAnim {
     this.prevVF = lz;
 
     // which action drives the body; a change cross-fades from the pose on screen
-    const act = p.dead ? 'dead' : p.art || p.roll || (p.stun > 0 ? 'stun' : null) || p.attack || (p.swimming ? 'swim' : 'loco');
+    const act = p.dead ? 'dead' : p.art || p.roll || (p.stun > 0 ? 'stun' : null) || p.attack || (p.plunge ? 'dive' : null) || (p.swimming ? 'swim' : 'loco');
     if (act !== this.act) {
       const was = this.act;
       this.act = act;
@@ -286,12 +322,24 @@ export class HunterAnim {
       sample(SWING[a.combo], k, q);
       const tr = SWING_TRAIL[a.combo];
       this.trail = k > tr[0] && k < tr[1];
+    } else if (act === 'dive') {
+      for (const [b, ax, v] of DIVE_P) q[b][ax] += v;
+      this.trail = p.vel.y < -4;
+      flat = 0;
     } else if (act === 'swim') {
       this.swimPh += dt * (hs > 0.5 ? 5 : 2.2);
       this.swimPose(q, this.swimPh, amt);
       flat = 0;
     } else {
       flat = this.locoPose(q, dt, time, p, { hs, amt, run, dirX, dirZ, ph });
+      // the blade held back over the walking legs, shaking harder as the charge builds
+      this.coilW = damp(this.coilW || 0, p.charge ? 1 : 0, p.charge ? 14 : 9, dt);
+      if (this.coilW > 0.02) {
+        const w = this.coilW, leg = 1 - amt * 0.8, tr = p.charge ? Math.sin(time * 55) * 0.03 * clamp01(p.charge.t / 0.6) : 0;
+        for (const [b, ax, v] of COIL_P) q[b][ax] += (v - q[b][ax]) * w * (/^(leg|shin|foot)/.test(b) ? leg : 1);
+        q.armR.y += tr; q.chest.y += tr * 0.5;
+        this.idleT = 0;
+      }
     }
 
     // recoils on top of any action

@@ -55,8 +55,7 @@ self.addEventListener('fetch', (e) => {
   };
 }
 
-// Relative base: the build works from any subpath (GitHub Pages serves it at /horror-sword/),
-// from a local static server, or opened from a zip, without hard-coding the repo name.
+// Relative base: the build works from any subpath of any static server, without hard-coding a folder name.
 export default defineConfig({
   base: './',
   plugins: [offline()],

@@ -1,15 +1,20 @@
-// Creatures of the night: spawning, AI, combat, sword rune effects (fire, frost, seal), soul orbs and crossbow bolts.
+// Creatures of the night: AI, combat, poise, sword rune effects (fire, frost, seal), soul orbs and crossbow bolts.
+// Who comes and when is in spawner.js, elite powers in affixes.js, marked areas and pools in hazards.js; more kinds of
+// creature live in src/bestiary/ and plug in with registerCreature().
 import * as THREE from 'three';
-import { makeModel, FLASH_MAT } from './characters.js';
+import { makeModel, registerModel, FLASH_MAT } from './characters.js';
 import { heightAt, groundAt, WATER } from './world.js';
 import { basic, glowSprite } from './ps1.js';
-import { sfx } from './audio.js';
+import { sfx, registerVoice } from './audio.js';
 import { NavGrid } from './nav.js';
+import { Spawner } from './spawner.js';
+import { AFFIXES, rollAffix } from './affixes.js';
 import { L } from './i18n.js';
-import { animateCreature, hitReact } from './creatureanim.js';
+import { animateCreature, hitReact, registerKind } from './creatureanim.js';
 
 export const TYPES = {
-  ghoul: { model: () => 'ghoul', hp: 3, speed: 3.6, dmg: 10, range: 1.5, windup: 0.4, blood: 0x7cff3a, souls: 1, radius: 0.5 },
+  // digs: may come out of the ground close to the hunter
+  ghoul: { model: () => 'ghoul', digs: true, hp: 3, speed: 3.6, dmg: 10, range: 1.5, windup: 0.4, blood: 0x7cff3a, souls: 1, radius: 0.5 },
   // lunge: a telegraphed dash from mid range
   vampire: { model: () => 'vampire' + Math.floor(Math.random() * 3), hp: 4, speed: 5.4, dmg: 14, range: 1.6, windup: 0.32, blood: 0xd0102a, souls: 2, blink: 7, lunge: true, burns: true, radius: 0.45 },
   bat: { model: () => 'bat', hp: 1, speed: 8.5, dmg: 6, range: 1.3, windup: 0.12, blood: 0xb020d0, souls: 1, fly: 2.4, radius: 0.4, scale: 1.4, center: 0 },
@@ -20,6 +25,25 @@ export const TYPES = {
   wolf: { model: () => 'wolf', hp: 6, speed: 8, dmg: 16, range: 1.9, windup: 0.32, blood: 0xc01818, souls: 3, leap: true, radius: 0.6, scale: 1.2 },
   dracula: { model: () => 'dracula', hp: 45, speed: 5.8, dmg: 24, range: 2.6, windup: 0.42, blood: 0xff1030, souls: 15, blink: 3.5, burns: true, boss: true, radius: 0.8, scale: 1.4, name: L('CONDE DRÁCULA', 'COUNT DRACULA') },
 };
+
+// A creature from another module. T: its line in TYPES, which besides the fields above may have
+//   tough: true (with `poise`, default 6): shrugs off ordinary blows until its poise breaks;  digs;  loot: drop odds;
+//   like: the kind whose animation it shares when it has none of its own;  gait: steps per metre in its walk cycle;
+//   onSpawn(e, en);  onHit(e, info, en): before a blow counts, may change info.dmg or return false to block it;
+//   onStrike(e, en, player): its blow landed;  onDie(e, en);
+//   think(e, dt, c): its own mind, called every frame it is free to act. c: { en, player, world, dist, dx, dz, free
+//     (an attack turn is available), night, time, mx, mz, speed, waiting, face }. Return true after setting the way
+//     to walk (mx, mz, speed; en.chase(e, c) fills them in) to replace the common mind for this frame, false to
+//     let it go on (walk up to the hunter, wait for a turn, strike).
+//   A move of its own is e.move = { id, t: 0, dur, tell }: think() advances t and clears it; the body plays it as
+//     s.act = id (creatureanim.js), the eyes glint until `tell` seconds, and a stun or a broken poise cancels it.
+// models: { name: () => Rig.build() };  anim: see registerKind;  voice: see registerVoice.
+export function registerCreature(type, T, { models = {}, anim, voice } = {}) {
+  TYPES[type] = T;
+  for (const k in models) registerModel(k, models[k]);
+  if (anim) registerKind(type, anim);
+  if (voice) registerVoice(type, voice);
+}
 
 const ORB_GEO = new THREE.OctahedronGeometry(0.18, 0);
 const ORB_MAT = basic(0x80f0ff, 2.2);
@@ -46,10 +70,22 @@ const SHOT_MAT = basic(0xff1a30, 2.2);
 const SHOT_SPEED = 13;
 const SHOT_DMG = 0.6; // of his strike damage
 const HEX_MAT = basic(0x60ff90, 2.2);
+const shotMats = new Map(); // one per color (shoot)
+const shotMat = (c) => { let m = shotMats.get(c); if (!m) shotMats.set(c, (m = basic(c, 2.2))); return m; };
 const LUNGE = { prep: 0.42, dur: 0.32, speed: 19 }; // vampire dash
 const SCREAM = { prep: 0.55, radius: 6.5, stun: 0.7, dmg: 0.4 }; // bride scream
 // what the animation needs from the AI each frame (creatureanim.js); wait and W are refreshed per creature
-const ANIM = { wait: false, W: 0, cast: CAST, lunge: LUNGE.prep, scream: SCREAM.prep, crouch: CROUCH };
+const RISE = 1.1; // seconds to claw out of the ground
+const ANIM = { wait: false, W: 0, cast: CAST, lunge: LUNGE.prep, scream: SCREAM.prep, crouch: CROUCH, rise: RISE };
+
+// Poise: elites, named creatures, bosses and the heavy kinds (T.tough) shrug off ordinary blows — no flinch, no
+// windup cut short — until their poise breaks; then they stand helpless for a moment and take more damage. What
+// each kind of blow wears off (burning and the like: nothing). It recovers after a while without being hit.
+const POISE = { sword: 1, finisher: 2.5, thrust: 2, plunge: 3.5, heavy: 5, bolt: 1, art: 5, throw: 3, blast: 3, zap: 1 };
+const POISE_REST = 3;
+const BROKEN = 2.2; // seconds helpless
+const BROKEN_DMG = 1.5;
+const WARDED = 0.4; // damage taken next to a "Protetor" elite (affixes.js)
 
 // roaming creatures when no campaign chapter is driving the spawns
 const DEFAULT_SPAWN = { max: 8, interval: 2.6, night: ['ghoul', 'ghoul', 'vampire', 'vampire', 'bat', 'bat'], day: ['ghoul', 'ghoul', 'wolf'] };
@@ -80,8 +116,17 @@ export class Enemies {
     this.bolts = [];
     this.kills = 0;
     this.souls = 0;
-    this.spawnTimer = 3;
     this.boss = null;
+    this.TYPES = TYPES;
+    this.sfx = sfx;
+    this.bus = null; // main.js: game events (bus.js)
+    this.hazards = null; // main.js: marked areas and pools (hazards.js)
+    this.spawner = new Spawner(this);
+    this.dealt = []; // (e, by) => damage multiplier, one per system that adds to the hunter's blows (relics.js)
+    this.onDamage = null; // (e, dmg, by, strong) — main.js: floating numbers
+    this.onText = null; // (e, text, color) — a word over a creature
+    this.onBreak = null; // (e) — its poise broke
+    this.onDeflect = null; // (n) — shots sent back with the blade
     this.onKill = null;
     this.onSoul = null;
     this.onPerfectDodge = null;
@@ -90,7 +135,8 @@ export class Enemies {
     this.blasts = []; // holy bursts of sealed creatures that died, set off on the next frame (chains read better)
     // set by the campaign: difficulty x chapter scaling, elite odds, XP per soul and how many creatures
     // may attack at once (the rest circle the hunter and wait their turn)
-    this.mods = { hp: 1, dmg: 1, elite: 0, xp: 1, attackers: 3 };
+    this.mods = { hp: 1, dmg: 1, elite: 0, xp: 1, attackers: 3, chapter: 0 };
+    this.ctx = { en: this, player: null, world: null, dist: 0, dx: 0, dz: 0, free: false, night: 0, time: 0, mx: 0, mz: 0, speed: 0, waiting: false, face: null };
     this.attackers = 0;
     // < 1 slows the creatures only (the slow motion after a perfect dodge); bolts and souls keep full speed
     this.timeScale = 1;
@@ -101,29 +147,38 @@ export class Enemies {
     this.onStagger = null;
   }
 
-  // Scales a fresh creature to the current chapter; some come back as glowing elites.
-  applyMods(e) {
+  // Scales a fresh creature to the current chapter; some come back as glowing elites. elite: true / false to
+  // decide it, or the id of a power (affixes.js); left out, it is up to chance.
+  applyMods(e, elite) {
     const M = this.mods;
     e.maxHp = e.hp = e.T.hp * M.hp;
     e.dmg = e.T.dmg * M.dmg;
     e.souls = e.T.souls;
-    if (!e.T.boss && Math.random() < M.elite) {
-      e.elite = true;
-      e.maxHp = e.hp *= 2.5;
-      e.dmg *= 1.3;
-      e.souls *= 3;
-      e.speedMul *= 1.1;
-      e.m.root.scale.multiplyScalar(1.25);
-      const glow = glowSprite(0xff2040, 2.6, 0.5);
-      glow.position.y = (e.T.center ?? 1.1 * (e.T.scale || 1)) / e.m.root.scale.y;
-      e.m.root.add(glow);
-    }
+    if (e.T.boss) e.poiseMax = 14;
+    else if (e.T.tough) e.poiseMax = e.T.poise || 6;
+    if (!e.T.boss && (elite ?? Math.random() < M.elite)) this.makeElite(e, typeof elite === 'string' ? elite : rollAffix(e.type, M.chapter));
+  }
+
+  makeElite(e, id) {
+    e.elite = true;
+    e.affix = AFFIXES[id] || AFFIXES.veloz;
+    e.maxHp = e.hp *= 2.5;
+    e.dmg *= 1.3;
+    e.souls *= 3;
+    e.speedMul *= 1.1;
+    e.poiseMax = Math.max(6, e.poiseMax + 3);
+    e.m.root.scale.multiplyScalar(1.25);
+    e.auraGlow = glowSprite(e.affix.color, 2.8, 0.55);
+    e.auraGlow.position.y = (e.T.center ?? 1.1 * (e.T.scale || 1)) / e.m.root.scale.y;
+    e.m.root.add(e.auraGlow);
+    e.affix.apply?.(e, this);
   }
 
   // Named creatures (guardians, bosses) get their own health bar and can be told to ignore the sun.
   empower(e, { name, hp = 1, scale = 1, shade = false } = {}) {
     e.name = name;
     e.maxHp = e.hp *= hp;
+    e.poiseMax = Math.max(e.poiseMax, 9);
     e.m.root.scale.multiplyScalar(scale);
     if (shade) e.burns = false;
     return e;
@@ -142,18 +197,21 @@ export class Enemies {
     for (const s of this.shots) this.scene.remove(s.mesh);
     this.list.length = this.orbs.length = this.bolts.length = this.shots.length = this.blasts.length = 0;
     this.boss = null;
-    this.spawnTimer = 3;
+    this.spawner.reset();
+    this.hazards?.clear();
   }
 
   get alive() { return this.list.filter((e) => !e.dying); } // allocates: avoid in per-frame code
 
   // random valid spot around (px, pz) inside the valley; null when nothing fits
-  spawn(type, px, pz, minD = 38, maxD = 55) {
+  spawn(type, px, pz, minD = 38, maxD = 55, o = {}) {
     const p = this.world?.spawnPoint(px, pz, minD, maxD);
-    return p ? this.spawnAt(type, p.x, p.z) : null;
+    return p ? this.spawnAt(type, p.x, p.z, o) : null;
   }
 
-  spawnAt(type, x, z) {
+  // o.arrive: 'grave' (claws its way out of the ground), 'mist' (takes shape in a puff of it), 'sky' (flyers: from
+  // high up); o.elite: see applyMods
+  spawnAt(type, x, z, o = {}) {
     const T = TYPES[type];
     const m = makeModel(T.model());
     m.root.scale.setScalar(T.scale || 1);
@@ -171,6 +229,9 @@ export class Enemies {
       // rune effects: holy fire (seconds left, damage per second, spreads on death), frost stacks / frozen solid,
       // the dawn seal (seconds left, the burst it leaves behind)
       fire: 0, fireDps: 0, fireSpread: false, chillN: 0, chillT: 0, frozen: 0, shatter: false, seal: 0, sealBlast: null, sealGlow: null,
+      // poise (see POISE): worn off so far, time before it recovers, seconds left broken; the elite's power;
+      // ward: protected by another elite; move: a move of the kind's own (registerCreature); rise: out of the ground
+      poise: 0, poiseMax: 0, poiseT: 0, broken: 0, affix: null, ward: 0, move: null, rise: 0, lastBy: '',
     };
     // the eye glint, parented to the head (bats: the body) so it follows the animation
     e.glint = glowSprite(0xff3a1a, 1, 0.95);
@@ -178,10 +239,19 @@ export class Enemies {
     if (m.head) { m.head.add(e.glint); e.glint.position.set(0, 0.11, 0.17); }
     else if (m.body) { m.body.add(e.glint); e.glint.position.set(0, 0.06, 0.36); }
     else { m.root.add(e.glint); e.glint.position.y = T.center ?? 1.6; }
-    this.applyMods(e);
+    this.applyMods(e, o.elite);
     if (T.boss) Object.assign(e, { stage: 1, shield: 0, cast: 0, castCd: 2.5, second: false });
     this.list.push(e);
     if (T.boss) this.boss = e;
+    if (o.arrive === 'grave' && !T.fly) {
+      e.rise = RISE * (0.8 + Math.random() * 0.5);
+      this.fx.burst(e.pos.clone().setY(e.pos.y + 0.1), 0x5a4632, 14, { speed: 2.5, up: 4, life: 0.7, size: 0.18, spread: 1 });
+      sfx.dig?.(e.pos);
+    } else if (o.arrive === 'mist') {
+      this.fx.burst(e.pos.clone().setY(e.pos.y + 1), 0x8a2ad0, 24, { speed: 3, up: 2, gravity: 1, life: 0.8, size: 0.2 });
+      e.cd = 0.6;
+    } else if (o.arrive === 'sky' && T.fly) e.pos.y += 14;
+    T.onSpawn?.(e, this);
     return e;
   }
 
@@ -194,11 +264,11 @@ export class Enemies {
     e.stage++;
     if (e.stage === 2) e.hp = Math.max(e.hp, e.maxHp * BOSS_PHASES[1] + 0.01);
     else e.hp = Math.max(e.hp, e.maxHp * 0.08); // the fury always gets its moment
-    Object.assign(e, { shield: SHIELD, atk: -1, cast: 0, stun: 0, second: false, castCd: 1.2 });
+    Object.assign(e, { shield: SHIELD, atk: -1, cast: 0, stun: 0, broken: 0, poise: 0, move: null, second: false, castCd: 1.2 });
     const p = e.pos.clone().setY(e.pos.y + 1.2);
     this.fx.burst(p, 0x8a2ad0, 50, { speed: 6, up: 4, gravity: 1, life: 1.2, size: 0.3 });
     this.fx.burst(p, 0xff1030, 30, { speed: 8, up: 5, life: 0.9, size: 0.18 });
-    for (let i = 0; i < (e.stage === 2 ? 4 : 3); i++) this.spawn('bat', e.pos.x, e.pos.z, 4, 9);
+    for (let i = 0; i < (e.stage === 2 ? 4 : 3); i++) this.spawn('bat', e.pos.x, e.pos.z, 4, 9, { elite: false });
     if (e.stage === 3) {
       e.speedMul *= 1.3;
       e.windup = 0.36;
@@ -229,36 +299,80 @@ export class Enemies {
   }
 
   // --- combat
-  damage(e, dmg, dirX, dirZ, knock = 7) {
-    if (e.dying) return;
+  // `by`: what kind of blow it is (see POISE and bus.js). Returns the damage that got through.
+  damage(e, dmg, dirX, dirZ, knock = 7, by = 'sword') {
+    if (e.dying) return 0;
     if (e.shield > 0) {
       // changing phase: blows glance off the mist
       this.fx.burst(e.pos.clone().setY(centerY(e)), 0xc0a0ff, 6, { speed: 4, up: 2, life: 0.25, size: 0.08 });
-      return;
+      return 0;
     }
+    // the creature's own defences: a raised shield, a ghostly body, an elite's power
+    const info = { dmg, by, dirX, dirZ, knock };
+    if (e.T.onHit?.(e, info, this) === false || e.affix?.onHit?.(e, info, this) === false) return 0;
+    dmg = info.dmg;
+    for (const f of this.dealt) dmg *= f(e, by) ?? 1;
+    const strong = e.frozen > 0 || e.broken > 0;
     if (e.frozen > 0) {
       dmg *= FROZEN_DMG;
       this.fx.burst(e.pos.clone().setY(centerY(e)), 0xc8f4ff, 8, { speed: 5, up: 3, life: 0.4, size: 0.1 });
     }
+    if (e.broken > 0) dmg *= BROKEN_DMG;
+    if (e.ward > 0) dmg *= WARDED;
     e.hp -= dmg;
+    e.lastBy = by;
     if (e.T.boss) this.bossPhase(e);
     e.flash = 0.1;
-    e.stun = e.T.boss ? 0.08 : 0.28;
-    const k = e.T.boss ? knock * 0.25 : knock;
+    const tough = e.poiseMax > 0 && !(e.broken > 0);
+    const k = knock * (e.T.boss ? 0.25 : tough ? 0.35 : 1);
     e.kx = dirX * k;
     e.kz = dirZ * k;
-    hitReact(e, dirX, dirZ, knock > 8); // the body recoils away from the blow (creatureanim.js)
-    e.atk = -1;
-    e.crouch = 0; // a hit interrupts a werewolf about to pounce...
-    if (!e.T.boss) { e.prep = 0; e.cast = 0; e.dash = null; } // ...a lunge, a scream or a hex
+    hitReact(e, dirX, dirZ, knock > 8 && !tough); // the body recoils away from the blow (creatureanim.js)
+    if (tough) this.wear(e, POISE[by] ?? 0); // shrugs it off, for now
+    else {
+      // staggered: whatever it was winding up (a strike, a pounce, a lunge, a scream, a hex) is cut short
+      e.stun = Math.max(e.stun, 0.28);
+      this.interrupt(e);
+    }
     const p = e.pos.clone().setY(centerY(e));
     this.fx.burst(p, e.T.blood, 14, { speed: 5, up: 4 });
     this.fx.burst(p, 0xffffff, 3, { speed: 7, up: 2, life: 0.2, size: 0.08 });
+    this.onDamage?.(e, dmg, by, strong);
+    this.bus?.emit('hit', { e, dmg, by });
     if (e.hp <= 0) this.kill(e);
+    return dmg;
+  }
+
+  // damage without a blow: no flinch, no blood (pools, burning ground)
+  bite(e, dmg, by = '') {
+    if (e.dying || e.shield > 0 || e.rise > 0) return;
+    e.hp -= dmg;
+    e.lastBy = by;
+    if (e.T.boss) this.bossPhase(e);
+    if (e.hp <= 0) this.kill(e);
+  }
+
+  // Wears a creature's poise down; when it breaks, the creature is helpless for a moment and takes more damage.
+  wear(e, n) {
+    if (!(e.poiseMax > 0) || !n || e.dying || e.broken > 0 || e.shield > 0) return;
+    e.poise += n;
+    e.poiseT = POISE_REST;
+    if (e.poise < e.poiseMax) return;
+    e.poise = 0;
+    e.broken = BROKEN * (e.T.boss ? 0.8 : 1);
+    e.stun = Math.max(e.stun, e.broken);
+    this.interrupt(e, true);
+    this.fx.ring(e.pos, 0xffe0a0, 3, 0.4);
+    this.fx.burst(e.pos.clone().setY(centerY(e) + 0.6), 0xffe0a0, 22, { speed: 6, up: 4, life: 0.5, size: 0.12 });
+    sfx.poise?.(e.pos);
+    this.onBreak?.(e);
+    this.bus?.emit('break', { e });
   }
 
   kill(e) {
     e.dying = 0.001;
+    e.move = null;
+    e.rise = 0;
     this.kills++;
     sfx.kill(e.type, e.pos);
     const p = e.pos.clone();
@@ -276,7 +390,10 @@ export class Enemies {
       for (const o of this.near(e.pos, 4, e)) this.chill(o, 2, 1.4);
     }
     if (e === this.boss) this.boss = null;
+    e.T.onDie?.(e, this);
+    e.affix?.onDie?.(e, this);
     this.onKill?.(e);
+    this.bus?.emit('kill', { e, by: e.lastBy });
   }
 
   // living creatures within r of a point (r measured to their edge)
@@ -314,10 +431,10 @@ export class Enemies {
     sfx.freeze(e.pos);
   }
 
-  // stunned or blinded for t seconds (the Count only flinches)
+  // stunned or blinded for t seconds (the Count only flinches, the tough ones shake it off sooner)
   daze(e, t) {
     if (e.dying) return;
-    e.stun = Math.max(e.stun, e.T.boss ? Math.min(t, 0.15) : t);
+    e.stun = Math.max(e.stun, e.T.boss ? Math.min(t, 0.15) : e.poiseMax > 0 ? t * 0.5 : t);
     if (!e.T.boss) this.interrupt(e);
   }
 
@@ -334,30 +451,99 @@ export class Enemies {
     e.sealGlow.visible = true;
   }
 
-  // cancels whatever blow, pounce, lunge, scream or spell the creature was winding up
-  interrupt(e) {
+  // cancels whatever blow, pounce, lunge, scream, spell or move of its own the creature was winding up
+  // (the Count's spells only stop when his poise breaks: `full`)
+  interrupt(e, full = false) {
     e.atk = -1;
     e.crouch = 0;
     e.second = false;
-    if (e.leap) { e.leap = null; e.leapY = 0; }
-    if (!e.T.boss) { e.prep = 0; e.cast = 0; e.dash = null; }
+    e.leap = null; // knocked out of the air (it falls the rest of the way, see updateOne)
+    if (!e.T.boss || full) { e.prep = 0; e.cast = 0; e.dash = null; e.move = null; }
   }
 
   // Sword arc test from the player's position and facing; `each` is told about every creature struck.
+  // Shots in the way of the blade are sent back to whoever threw them.
   hitArc(player, def, each) {
-    const fx = Math.sin(player.facing), fz = Math.cos(player.facing);
+    const fx = Math.sin(player.facing), fz = Math.cos(player.facing), by = def.by || 'sword';
     let n = 0;
-    for (const e of this.list) {
+    this.deflect(player, def, fx, fz);
+    for (const e of [...this.list]) { // (a copy: an elite struck may call others in)
       if (e.dying) continue;
       const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz) || 0.001;
       if (d > def.range + e.T.radius) continue;
       if (d > 1.2 && (dx * fx + dz * fz) / d < def.arc) continue;
       if (Math.abs(centerY(e) - player.pos.y - 1) > 2.6) continue;
-      this.damage(e, def.dmg, dx / d, dz / d, def.vertical ? 10 : 7);
+      if (def.counter) this.wear(e, 1.5);
+      if (!this.damage(e, def.dmg, dx / d, dz / d, def.knock ?? (def.vertical ? 10 : 7), by)) continue;
       each?.(e);
       n++;
     }
     return n;
+  }
+
+  deflect(player, def, fx, fz) {
+    let n = 0;
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i], p = s.mesh.position;
+      if (s.solid) continue; // too big to turn aside
+      const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz) || 0.001;
+      if (d > def.range + 0.8 || Math.abs(p.y - player.pos.y - 1.1) > 1.8 || (d > 0.8 && (dx * fx + dz * fz) / d < Math.max(-0.2, def.arc - 0.2))) continue;
+      const o = s.owner, to = o && !o.dying ? this.tmpV.set(o.pos.x - p.x, centerY(o) - p.y, o.pos.z - p.z) : this.tmpV.set(fx, 0, fz);
+      this.fx.burst(p, 0xffffff, 10, { speed: 6, up: 2, life: 0.25, size: 0.1 });
+      this.fireBolt(p, to, player.stats.boltDmg * 1.25, 0);
+      this.scene.remove(s.mesh);
+      this.shots.splice(i, 1);
+      n++;
+    }
+    if (n) { sfx.clang?.(player.pos); this.onDeflect?.(n); this.bus?.emit('deflect', { n }); }
+  }
+
+  // --- for the minds of the creatures in src/bestiary/ (see registerCreature)
+  // the way to the hunter for c.mx, c.mz (around walls when there are any), at the creature's own pace
+  chase(e, c, pace = 1) {
+    c.mx = c.dx / c.dist;
+    c.mz = c.dz / c.dist;
+    c.speed = e.T.speed * e.speedMul * pace;
+    if (e.T.fly || !this.nav) return;
+    if ((e.navT -= c.dt) <= 0) {
+      e.navT = 0.15;
+      e.hidden = !this.nav.los(e.pos.x, e.pos.z, c.player.pos.x, c.player.pos.z);
+    }
+    const f = e.hidden && this.nav.flow(e.pos.x, e.pos.z, this.flowDir);
+    if (f) { c.mx = f.x; c.mz = f.z; e.pathing = true; }
+  }
+
+  // starts a move of the kind's own, with the red flash that announces it; tell: seconds until the blow
+  begin(e, id, dur, tell = 0, more = null) {
+    e.move = { id, t: 0, dur, tell, ...more };
+    e.tell = TELL_FLASH;
+    this.attackers++;
+    sfx.attack(e.type, e.pos);
+    return e.move;
+  }
+
+  // A projectile from creature e. to: a point (the hunter's chest by default); lead: seconds of the hunter's walk to
+  // aim ahead; dmg: share of the creature's damage; mesh: its look (an orb of `color` by default); hit(player, p)
+  // when it strikes the hunter; end(p) when it lands anywhere; solid: the blade can't send it back; gravity: a lob.
+  shoot(e, { from = null, to = null, lead = 0, speed = 14, color = 0xff1a30, dmg = 1, homing = 0, gravity = 0, life = 3, r = 0.85, mesh = null, spin = 8, trail = true, solid = false, hit = null, end = null } = {}) {
+    const P = this.playerRef, a = from || e.pos.clone().setY(centerY(e) + 0.3);
+    const b = to ? new THREE.Vector3(to.x, to.y ?? groundAt(to.x, to.z), to.z) : new THREE.Vector3(P.pos.x + P.vel.x * lead, P.pos.y + 1, P.pos.z + P.vel.z * lead);
+    if (!mesh) {
+      mesh = new THREE.Mesh(SHOT_GEO, shotMat(color));
+      mesh.add(glowSprite(color, 1.6, 0.7));
+    }
+    mesh.position.copy(a);
+    this.scene.add(mesh);
+    const vel = b.clone().sub(a);
+    if (gravity) {
+      // lobbed: the time of flight follows from the distance, the climb from the gravity
+      const t = Math.max(0.35, Math.hypot(vel.x, vel.z) / speed);
+      vel.set(vel.x / t, vel.y / t + (gravity * t) / 2, vel.z / t);
+    } else vel.normalize().multiplyScalar(speed);
+    mesh.lookAt(a.clone().add(vel));
+    const s = { mesh, vel, life, owner: e, hit: false, dmgMul: dmg, homing, color, gravity, r, spin, trail, solid, onHit: hit, onEnd: end };
+    this.shots.push(s);
+    return s;
   }
 
   fireBolt(from, dir, dmg = 2, pierce = 0) {
@@ -400,10 +586,13 @@ export class Enemies {
     const r = player.roll;
     if (r && !r.perfect && r.t < PERFECT && (inReach || nearMiss)) {
       r.perfect = true;
+      if (e.T) this.wear(e, 3); // it lunged at thin air
       this.onPerfectDodge?.(e);
       return 'perfect';
     }
     if (inReach && player.hurt(dmg, e.pos.x, e.pos.z)) {
+      e.T?.onStrike?.(e, this, player);
+      e.affix?.onStrike?.(e, this, player);
       this.onPlayerHit?.(dmg);
       return 'hit';
     }
@@ -460,21 +649,11 @@ export class Enemies {
     if (world && !this.nav) this.nav = new NavGrid(world);
     this.nav?.update(realDt, player.pos.x, player.pos.z);
 
-    // spawning: the campaign chapter decides who roams, how many and how often
-    this.spawnTimer -= dt;
-    let alive = 0;
-    for (const e of this.list) if (!e.dying) alive++;
-    const max = Math.min(26, Math.floor(1 + nightAmt * S.max));
-    if (this.spawnTimer <= 0 && !player.dead) {
-      this.spawnTimer = nightAmt > 0.5 ? S.interval : 7;
-      if (alive < max) {
-        const pool = nightAmt > 0.5 ? S.night : S.day;
-        const type = pool[Math.floor(Math.random() * pool.length)];
-        const n = type === 'bat' ? 3 : 1;
-        for (let i = 0; i < n; i++) this.spawn(type, player.pos.x, player.pos.z);
-        if (type === 'wolf' && Math.random() < 0.5 && this.list.length) sfx.howl(this.list[this.list.length - 1].pos); // (spawn can fail: no valid spot)
-      }
-    }
+    // the campaign chapter decides who roams, how many and how often; spawner.js, when and how they come
+    this.playerRef = player;
+    this.spawner.update(dt, player, nightAmt, S);
+    this.hazards?.update(dt);
+    Object.assign(this.ctx, { player, world, time, night: nightAmt });
 
     // separation between creatures
     const L = this.list;
@@ -500,13 +679,13 @@ export class Enemies {
       for (const o of this.near(at, b.r, b.from)) {
         const dx = o.pos.x - b.x, dz = o.pos.z - b.z, d = Math.hypot(dx, dz) || 1;
         if (b.chain) this.seal(o, 4, b);
-        this.damage(o, b.dmg * (undead(o) ? 1.5 : 1), dx / d, dz / d, 9);
+        this.damage(o, b.dmg * (undead(o) ? 1.5 : 1), dx / d, dz / d, 9, 'blast');
       }
     }
 
     // attack tokens: only a few creatures (bosses aside) wind up a strike or a pounce at the same time
     this.attackers = 0;
-    for (const e of L) if (!e.dying && !e.T.boss && (e.atk >= 0 || e.leap || e.crouch > 0 || e.cast > 0 || e.prep > 0 || e.dash)) this.attackers++;
+    for (const e of L) if (!e.dying && !e.T.boss && (e.atk >= 0 || e.leap || e.crouch > 0 || e.cast > 0 || e.prep > 0 || e.dash || e.move?.tell)) this.attackers++;
 
     for (let i = L.length - 1; i >= 0; i--) {
       const e = L[i];
@@ -528,18 +707,20 @@ export class Enemies {
         const want = this.tmpV.set(player.pos.x - p.x, player.pos.y + 1 - p.y, player.pos.z - p.z).setLength(sp);
         s.vel.lerp(want, 1 - Math.exp(-s.homing * dt)).setLength(sp);
       }
+      if (s.gravity) s.vel.y -= s.gravity * dt;
       p.addScaledVector(s.vel, dt);
-      s.mesh.rotation.y += dt * 8;
+      if (s.spin ?? 8) s.mesh.rotation.y += dt * (s.spin ?? 8);
       s.life -= dt;
-      if (Math.random() < 0.5) this.fx.burst(p, s.color, 1, { speed: 0.4, up: 0, gravity: 0, life: 0.3, size: 0.1 });
-      let gone = s.life <= 0 || p.y < heightAt(p.x, p.z);
+      if (s.trail !== false && Math.random() < 0.5) this.fx.burst(p, s.color, 1, { speed: 0.4, up: 0, gravity: 0, life: 0.3, size: 0.1 });
+      let gone = s.life <= 0 || p.y < Math.max(heightAt(p.x, p.z), s.gravity ? WATER : -Infinity);
       const d = Math.hypot(player.pos.x - p.x, player.pos.y + 1 - p.y, player.pos.z - p.z);
-      if (!gone && !s.hit && d < 0.85 && !player.dead) {
+      if (!gone && !s.hit && d < (s.r ?? 0.85) && !player.dead) {
         s.hit = true;
-        this.strike(s.owner, player, true, true, s.owner.dmg * s.dmgMul);
+        if (this.strike(s.owner, player, true, true, s.owner.dmg * s.dmgMul) === 'hit') s.onHit?.(player, p);
         if (!player.roll) gone = true;
       }
       if (gone) {
+        s.onEnd?.(p);
         this.fx.burst(p, s.color, 8, { speed: 3, up: 2, life: 0.35, size: 0.1 });
         this.scene.remove(s.mesh);
         this.shots.splice(i, 1);
@@ -564,6 +745,7 @@ export class Enemies {
         player.heal(player.stats.soulHeal);
         this.souls++;
         this.onSoul?.(this.mods.xp);
+        this.bus?.emit('soul', {});
         sfx.pickup();
         this.fx.burst(p, 0x80f0ff, 10, { speed: 3, up: 3, gravity: 0, life: 0.4 });
       }
@@ -585,7 +767,7 @@ export class Enemies {
         for (const e of L) {
           if (e.dying || b.struck.has(e)) continue;
           if (Math.hypot(e.pos.x - p.x, centerY(e) - p.y, e.pos.z - p.z) < e.T.radius + 0.5) {
-            this.damage(e, b.dmg, b.dir.x, b.dir.z, 5);
+            this.damage(e, b.dmg, b.dir.x, b.dir.z, 5, b.by || 'bolt');
             b.struck.add(e);
             sfx.thunk(p, true);
             // piercing bolts keep flying through `pierce` more creatures
@@ -619,8 +801,26 @@ export class Enemies {
 
     const dx = player.pos.x - pos.x, dz = player.pos.z - pos.z, dist = Math.hypot(dx, dz) || 0.001;
     // stragglers despawn, but the Count and named guardians hunt the player down instead of vanishing
-    if (dist > 120 && !T.boss && !e.name) return true;
+    if (dist > 120 && !T.boss && !e.name && !e.keep) return true;
     const ground = groundAt(pos.x, pos.z);
+
+    // clawing its way out of the ground: harmless, but it can already be struck
+    if (e.rise > 0) {
+      e.rise -= dt;
+      pos.y = ground;
+      e.facing = Math.atan2(dx, dz);
+      m.root.position.set(pos.x, ground - 1.9 * sc * Math.max(0, e.rise / RISE) ** 1.3, pos.z);
+      m.root.rotation.y = e.facing;
+      if (Math.random() < 0.4) this.fx.burst(pos.clone().setY(ground + 0.1), 0x5a4632, 2, { speed: 2, up: 3, life: 0.5, size: 0.14, spread: 0.8 });
+      animateCreature(e, dt, time, ANIM);
+      if (e.flash > 0) e.flash -= dt;
+      for (const mesh of m.meshes) mesh.material = e.flash > 0 ? FLASH_MAT : mesh.userData.orig;
+      return false;
+    }
+    if (e.poise > 0 && (e.poiseT -= dt) <= 0) e.poise = Math.max(0, e.poise - dt * 3);
+    if (e.broken > 0) e.broken -= dt;
+    if (e.ward > 0) e.ward -= dt;
+    if (!e.leap && e.leapY > 0) e.leapY = Math.max(0, e.leapY - dt * 9);
 
     // rune effects: holy fire eats away at the creature, frost fades, the seal runs out, the ice thaws
     if (e.fire > 0) {
@@ -630,7 +830,7 @@ export class Enemies {
         if (T.boss) this.bossPhase(e);
       }
       if (Math.random() < 0.7) this.fx.burst(pos.clone().setY(pos.y + 0.4 + Math.random() * 1.2 * sc), Math.random() < 0.5 ? 0xff6a1a : 0xffd040, 1, { speed: 0.8, up: 3.5, gravity: 2, life: 0.5, size: 0.12 });
-      if (e.hp <= 0) { this.kill(e); return false; }
+      if (e.hp <= 0) { e.lastBy = 'fire'; this.kill(e); return false; }
       if (e.fire <= 0) Object.assign(e, { fire: 0, fireDps: 0, fireSpread: false });
     }
     if (e.chillT > 0 && (e.chillT -= dt) <= 0) e.chillN = 0;
@@ -650,8 +850,9 @@ export class Enemies {
       e.hp -= dt * (T.boss ? 1.5 : 2.5);
       if (Math.random() < 0.5) this.fx.burst(pos.clone().setY(pos.y + 1), Math.random() < 0.5 ? 0xff8020 : 0xffe040, 2, { speed: 1, up: 4, gravity: 3, life: 0.6 });
       if (Math.random() < dt * 4) sfx.burn(pos);
-      if (e.hp <= 0) { this.kill(e); return false; }
+      if (e.hp <= 0) { e.lastBy = 'sun'; this.kill(e); return false; }
     }
+    if (e.affix?.update && !(e.stun > 0) && !(e.frozen > 0)) e.affix.update(e, dt, this, player);
 
     // a free attack slot (bosses never wait for one)
     const free = T.boss || this.attackers < this.mods.attackers;
@@ -660,6 +861,8 @@ export class Enemies {
     let waiting = false; // circling the hunter until an attack turn frees up
     let mx = 0, mz = 0;
     e.pathing = false; // walking around an obstacle this frame (set in the chase below)
+    const c = this.ctx;
+    Object.assign(c, { dt, dist, dx, dz, free, mx: 0, mz: 0, speed: 0, waiting: false, face: null });
     if (e.shield > 0) {
       // changing phase: a column of mist, untouchable
       e.shield -= dt;
@@ -668,6 +871,9 @@ export class Enemies {
       // frozen solid (the timer runs above): it only slides where the blows push it
     } else if (e.stun > 0) {
       e.stun -= dt;
+    } else if (T.think && T.think(e, dt, c)) {
+      // a mind of its own (src/bestiary/)
+      ({ mx, mz, speed, waiting } = c);
     } else if (e.cast > 0) {
       // the Count / the witch raise their hands (eyes glinting), then throw blood orbs / a hex
       if ((e.cast -= dt) <= 0) {
@@ -877,7 +1083,7 @@ export class Enemies {
     }
 
     // --- animation (walking around an obstacle: face the way it walks, not the hunter through the wall)
-    const target = e.pathing ? Math.atan2(mx, mz) : Math.atan2(dx, dz);
+    const target = c.face ?? (e.pathing ? Math.atan2(mx, mz) : Math.atan2(dx, dz));
     e.facing = lerpAngle(e.facing, target, 1 - Math.exp(-10 * dt));
     m.root.rotation.y = e.facing;
     ANIM.wait = waiting;
@@ -885,10 +1091,11 @@ export class Enemies {
     animateCreature(e, dt, time, ANIM);
 
     // telegraph: a red flash as the windup starts, then the eye glint swells until the blow lands
-    const winding = (e.atk >= 0 && e.atk < W) || e.crouch > 0 || e.cast > 0 || e.prep > 0;
+    const M = e.move, telling = M && M.tell > M.t;
+    const winding = (e.atk >= 0 && e.atk < W) || e.crouch > 0 || e.cast > 0 || e.prep > 0 || telling;
     e.glint.visible = winding;
     if (winding) {
-      const p = e.cast > 0 ? 1 - e.cast / CAST
+      const p = telling ? M.t / M.tell : e.cast > 0 ? 1 - e.cast / CAST
         : e.prep > 0 ? 1 - e.prep / (e.prepKind === 'lunge' ? LUNGE.prep : SCREAM.prep)
           : e.crouch > 0 ? 1 - e.crouch / CROUCH : e.atk / W;
       e.glint.scale.setScalar((0.2 + 0.5 * Math.min(1, p * 4)) * (1.15 - 0.25 * p));

@@ -1,4 +1,5 @@
-// Things in the valley the hunter can use with E, a tap on the prompt, or the D-pad up:
+// Things in the valley the hunter can use with E, a tap on the prompt, or the D-pad up (chests, bonfires, the
+// blacksmith... join in through `sources`):
 // - the wayside shrines: pray to restore health and bolts and save the hunt there (once per night each);
 //   falling sends the hunter back to the last shrine prayed at
 // - the merchant in Borgo's square: souls (the ✦ count) buy herbs and holy water; the game pauses while browsing
@@ -41,6 +42,9 @@ export class Interact {
       world.addObstacle({ x: spot.x, z: spot.z, r: 0.5 });
       this.merchant = { ...spot, m, look: spot.facing };
     }
+    // others: (pos) => null or { d: metres, text, use() (what E does), off: true when there is nothing to do yet }
+    this.sources = [];
+    this.bus = null; // main.js
     this.sel = 0;
     this.isOpen = false;
     this.html = '';
@@ -74,7 +78,7 @@ export class Interact {
 
   get purse() { return this.campaign.save.purse || 0; }
 
-  // what the hunter stands next to: { kind: 'shrine', s } | { kind: 'merchant' } | null
+  // what the hunter stands next to: { kind: 'shrine', s } | { kind: 'merchant' } | { kind: 'other', o } | null
   nearest() {
     const p = this.player.pos;
     let best = null, bd = RANGE;
@@ -84,6 +88,10 @@ export class Interact {
     }
     const m = this.merchant;
     if (m && Math.hypot(m.x - p.x, m.z - p.z) < bd) best = { kind: 'merchant' };
+    for (const f of this.sources) {
+      const o = f(p);
+      if (o && (o.d < bd || !best)) { bd = o.d; best = { kind: 'other', o }; }
+    }
     return best;
   }
 
@@ -92,6 +100,7 @@ export class Interact {
     if (this.player.dead || this.isOpen) return false;
     const n = this.nearest();
     if (!n) return false;
+    if (n.kind === 'other') { if (!n.o.off) n.o.use?.(); return true; }
     if (n.kind === 'shrine') { this.pray(n.s, night); return true; }
     this.open();
     return 'shop';
@@ -112,6 +121,7 @@ export class Interact {
     this.fx?.burst(new THREE.Vector3(s.x, p.pos.y + 1.4, s.z), 0xffd080, 30, { speed: 3, up: 3, gravity: -0.5, life: 1.2, size: 0.12 });
     this.campaign.checkpoint(false);
     this.hud.toast(L('✝ Você reza: vida e virotes restaurados · progresso salvo aqui', '✝ You pray: health and bolts restored · progress saved here'));
+    this.bus?.emit('rest', {});
   }
 
   open() {
@@ -188,7 +198,8 @@ export class Interact {
     let html = '';
     if (n) {
       const key = touch ? L('TOQUE', 'TAP') : 'E';
-      if (n.kind === 'merchant') html = `<b>${key}</b> ${L('Falar com o mercador', 'Talk to the merchant')} · ✦ ${this.purse}`;
+      if (n.kind === 'other') html = n.o.off ? n.o.text : `<b>${key}</b> ${n.o.text}`;
+      else if (n.kind === 'merchant') html = `<b>${key}</b> ${L('Falar com o mercador', 'Talk to the merchant')} · ✦ ${this.purse}`;
       else html = n.s.used === night ? L('✝ Santuário (já usado nesta noite)', '✝ Shrine (already used tonight)') : `<b>${key}</b> ${L('Rezar no santuário', 'Pray at the shrine')}`;
     }
     if (html !== this.html) this.prompt.innerHTML = this.html = html;

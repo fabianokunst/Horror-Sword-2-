@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "horror-sword",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5199", "--strictPort", "--host", "127.0.0.1"],
+      "port": 5199,
+      "url": "http://localhost:5199"
+    }
+  ]
+}

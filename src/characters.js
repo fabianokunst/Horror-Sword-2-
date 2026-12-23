@@ -1,6 +1,8 @@
 // Skinned characters: each one is a single continuous mesh (smooth tubes and ellipsoids merged
 // together) deformed by a bone skeleton with automatically computed, blended skin weights.
 // Only rigid props (sword, hat, crown, crossbow) are separate meshes parented to bones.
+// The kit (Rig, tube, ellipsoid, spike, humanBones, humanBody...) is exported: new creatures build their bodies with
+// it in src/bestiary/ and plug them in with registerModel().
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -27,7 +29,7 @@ function finishGeo(pos, col, idx) {
 
 // Generalized cylinder through a list of rings { p:[x,y,z], r: radius | [r1, r2], c: color }.
 // opts.arc = [t0, t1] makes an open shell (capes, coat skirts); opts.closed loops the path.
-function tube(rings, o = {}) {
+export function tube(rings, o = {}) {
   const segs = o.segs || 12, arc = o.arc, closed = !!o.closed;
   const cols = arc ? segs + 1 : segs, n = rings.length;
   const P = rings.map((r) => V(r.p));
@@ -75,7 +77,7 @@ function tube(rings, o = {}) {
   return finishGeo(pos, col, idx);
 }
 
-function ellipsoid(center, radii, color, o = {}) {
+export function ellipsoid(center, radii, color, o = {}) {
   const g = new THREE.SphereGeometry(1, o.w || 12, o.h || 9, 0, Math.PI * 2, 0, o.theta || Math.PI);
   g.deleteAttribute('uv');
   g.scale(radii[0], radii[1], radii[2]);
@@ -88,10 +90,10 @@ function ellipsoid(center, radii, color, o = {}) {
   return g;
 }
 
-const spike = (base, tip, r, color, segs = 6) => tube([{ p: base, r, c: color }, { p: tip, r: 0.002, c: color }], { segs });
+export const spike = (base, tip, r, color, segs = 6) => tube([{ p: base, r, c: color }, { p: tip, r: 0.002, c: color }], { segs });
 
 // Wing membrane: a strip between a top edge (along the wing bones) and a bottom edge.
-function membrane(top, bottom, color) {
+export function membrane(top, bottom, color) {
   const pos = [], col = [], idx = [], c = new THREE.Color(color);
   for (const p of [...top, ...bottom]) { pos.push(...p); col.push(c.r, c.g, c.b); }
   const n = top.length;
@@ -108,7 +110,7 @@ function distSeg(p, a, b) {
 }
 
 // ------------------------------------------------------------------ rig builder
-class Rig {
+export class Rig {
   constructor(spinY = 0.9) {
     this.bones = [];
     this.map = {};
@@ -199,7 +201,7 @@ class Rig {
 }
 
 // ------------------------------------------------------------------ shared humanoid body
-function humanBones(R, o = {}) {
+export function humanBones(R, o = {}) {
   const s = o.arm || 1;
   R.bone('hips', null, [0, 0.98, 0])
     .bone('spine', 'hips', [0, 1.15, 0])
@@ -217,7 +219,7 @@ function humanBones(R, o = {}) {
 }
 
 // C: { skin, top, pants, boot?, sleeve, cuff?, glove?, belt?, collar? }  o: { w (girth), arm, legsHidden }
-function humanBody(R, C, o = {}) {
+export function humanBody(R, C, o = {}) {
   const w = o.w || 1, s = o.arm || 1;
   const T = (y, rx, rz, c, z = 0) => ({ p: [0, y, z], r: [rx * w, rz * w], c });
   R.add(tube([
@@ -250,7 +252,7 @@ function humanBody(R, C, o = {}) {
   }
 }
 
-function eyes(R, color, glow, y = 1.81, spread = 0.04, size = 0.019) {
+export function eyes(R, color, glow, y = 1.81, spread = 0.04, size = 0.019) {
   for (const sx of [1, -1]) R.add(ellipsoid([spread * sx, y, 0.1], [size, size * 0.75, size * 0.55], color, { w: 8, h: 6 }), 'head', glow);
 }
 
@@ -390,7 +392,7 @@ const buildDracula = () => vampireRig(
   { mustache: true, crown: true }
 );
 
-function wings(R, side, color, bone = 0x2a1030, span = 1) {
+export function wings(R, side, color, bone = 0x2a1030, span = 1) {
   const sx = side === 'L' ? 1 : -1, w = 'wing' + side;
   const sh = [0.12 * sx, 1.45, -0.14], el = [0.7 * span * sx, 1.62, -0.22], tip = [1.3 * span * sx, 1.35, -0.22];
   R.bone(w, 'chest', sh).bone(w + '2', w, el, tip);
@@ -568,6 +570,9 @@ const BUILDERS = {
   witch: buildWitch,
   merchant: buildMerchant,
 };
+
+// a model from another module (src/bestiary/*.js); build() returns Rig.build()
+export function registerModel(name, build) { BUILDERS[name] = build; }
 
 const templates = new Map();
 // Returns a clone of the skinned template plus its named bones/groups ({ root, meshes, legL, armR, ... }).

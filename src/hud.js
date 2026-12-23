@@ -3,6 +3,7 @@ import { PLACES, groundAt } from './world.js';
 import { paintSheet, SHEET } from './worldmap.js';
 import { route } from './route.js';
 import './campaign.css';
+import './extras.css';
 import { L } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,9 +46,9 @@ export class Hud {
     // the objective marker in the 3D view
     this.el.wp = el('div', { id: 'waypoint', hidden: true }, this.el.hud);
     this.el.wp.innerHTML = '<b class="wp-arrow">▲</b><i>◆</i><span></span>';
-    this.el.wpArrow = this.el.wp.querySelector('.wp-arrow');
-    this.el.wpDist = this.el.wp.querySelector('span');
-    this.wpText = '';
+    // what else is going on (encounters, contracts, the night's omen): see track()
+    this.tracks = new Map();
+    this.marks = []; // things the systems around the core put on the maps: { x, z, glyph, color, rim }
     this.msgTimer = 0;
     this.msgQueue = [];
     this.hurtTimer = 0;
@@ -61,6 +62,10 @@ export class Hud {
     $('stats').prepend(this.el.lvl);
     this.el.objective = $('objective') || el('div', { id: 'objective' }, this.el.hud);
     this.el.toast = el('div', { id: 'toast' }, this.el.hud);
+    this.el.tracks = el('div', { id: 'tracks' });
+    this.el.objective.after(this.el.tracks);
+    // the poise of the creature on the big bar (enemies.js): full, it breaks
+    this.el.poise = el('div', { id: 'poiseFill' }, el('div', { className: 'bar poise' }, this.el.boss));
 
     // level-up perk choice (built here so index.html stays untouched)
     this.lu = el('div', { id: 'levelup', className: 'overlay hidden' }, document.body);
@@ -90,8 +95,47 @@ export class Hud {
 
   toast(text) {
     this.el.toast.textContent = text;
-    this.el.toast.classList.add('show');
+    this.el.toast.className = 'show';
     this.toastTimer = 2.5;
+  }
+
+  // a toast that must not be missed (a wave, an ambush): bigger and red, and the ordinary ones wait for it
+  warn(text) {
+    this.toast(text);
+    this.el.toast.className = 'show warn';
+    this.toastTimer = 3.2;
+  }
+
+  // A line in the list of things going on. t: { icon, text, color ('#rrggbb'), progress (0..1: a bar), target
+  // ({ x, z }: a marker in the 3D view and on the maps) }. Call it again with the same id to change any of them.
+  track(id, t) {
+    let k = this.tracks.get(id);
+    if (!k) {
+      const row = el('div', { className: 'tk' }, this.el.tracks);
+      row.innerHTML = '<i></i><span></span><span class="tk-bar" hidden><div></div></span>';
+      const pin = el('div', { className: 'pin', hidden: true }, this.el.hud);
+      pin.innerHTML = '<b class="wp-arrow">▲</b><i></i><span></span>';
+      this.tracks.set(id, (k = { row, pin, icon: '', text: '', color: '#90f0ff', progress: null, target: null }));
+    }
+    const was = { ...k };
+    Object.assign(k, t);
+    const [icon, text, bar] = k.row.children;
+    if (k.icon !== was.icon) icon.textContent = k.pin.children[1].textContent = k.icon;
+    if (k.text !== was.text) text.textContent = k.text;
+    if (k.color !== was.color) { k.row.style.setProperty('--tk', k.color); k.pin.style.setProperty('--tk', k.color); }
+    if (k.progress !== was.progress) {
+      bar.hidden = k.progress == null;
+      bar.firstChild.style.width = `${Math.max(0, Math.min(1, k.progress ?? 0)) * 100}%`;
+    }
+    if (!k.target) k.pin.hidden = true;
+  }
+
+  untrack(id) {
+    const k = this.tracks.get(id);
+    if (!k) return;
+    k.row.remove();
+    k.pin.remove();
+    this.tracks.delete(id);
   }
 
   // --- level-up: three perk cards, chosen by tap/click (cursor.js draws the pointer under pointer lock), 1-2-3 or arrows
@@ -149,7 +193,7 @@ export class Hud {
     if (s.hunter) {
       const h = s.hunter;
       this.el.xp.style.width = Math.min(1, h.xp / h.next) * 100 + '%';
-      this.el.lvl.textContent = `NV ${h.level} · ${h.rank.name}`;
+      this.el.lvl.textContent = `${L('NV', 'LV')} ${h.level} · ${h.rank.name}`;
       this.el.lvl.style.color = hex(h.rank.color);
     }
     if (s.objective !== undefined && s.objective !== this.objText) this.el.objective.textContent = this.objText = s.objective;
@@ -166,6 +210,9 @@ export class Hud {
     if (boss) {
       this.el.bossName.textContent = boss.name ?? boss.T.name;
       this.el.bossFill.style.width = Math.max(0, boss.hp / (boss.maxHp ?? boss.T.hp)) * 100 + '%';
+      const broken = boss.broken > 0;
+      this.el.boss.classList.toggle('broken', broken);
+      this.el.poise.style.width = (broken ? 1 : Math.min(1, boss.poise / (boss.poiseMax || 1))) * 100 + '%';
     }
     if (this.msgTimer > 0 && (this.msgTimer -= dt) <= 0) {
       this.el.msg.classList.remove('show');
@@ -173,8 +220,8 @@ export class Hud {
       if (next) this.message(...next);
     }
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
-    const low = player.hp < 30 ? 0.35 + Math.sin(performance.now() / 200) * 0.15 : 0;
-    this.el.vignette.style.opacity = Math.max(low, this.hurtTimer * 2.5);
+    const low = player.hp < player.maxHp * 0.3 ? 0.35 + Math.sin(performance.now() / 200) * 0.15 : 0;
+    this.el.vignette.style.opacity = Math.max(low, this.hurtTimer * 2.5, player.bleeding > 0 ? 0.4 : 0);
     this.guide(dt, player, s.target);
     this.drawMap(player, enemies, world, s.camYaw, s.target, s.shrines, night);
     if (s.mapKey !== this.keyHint) this.el.mapKey.innerHTML = this.keyHint = s.mapKey;
@@ -290,6 +337,17 @@ export class Hud {
       const [sx, sy] = to(cf.x, cf.z);
       if (inside(sx, sy, 8)) text('✝', sx, sy, '#5a2020', 17);
     }
+    // chests, encounters, contracts... (with `rim`, held at the edge of the map while they are far away)
+    for (const m of this.marks) {
+      let [sx, sy] = to(m.x, m.z);
+      if (!inside(sx, sy, 8)) {
+        if (!m.rim) continue;
+        const a = Math.atan2(sy - R, sx - R);
+        sx = R + Math.cos(a) * (R - 11 * u);
+        sy = R + Math.sin(a) * (R - 11 * u);
+      }
+      text(m.glyph, sx, sy, m.color || '#5a2a8a', m.size || 18);
+    }
     // creatures: red dots (bigger for elites, bigger still for a boss)
     for (const e of enemies.list) {
       if (e.dying) continue;
@@ -344,12 +402,18 @@ export class Hud {
   }
 
   // The objective in the 3D view: a diamond over it with the distance, held at the screen edge (with an
-  // arrow toward it) when it is off to the side or behind the camera. Called after the camera has moved.
+  // arrow toward it) when it is off to the side or behind the camera; the tracked things (track) get one like it.
+  // Called after the camera has moved.
   waypoint(camera, target, player, show) {
-    const w = this.el.wp, d = target && Math.hypot(target.x - player.pos.x, target.z - player.pos.z);
+    camera.updateMatrixWorld();
+    this.pin(this.el.wp, camera, target, player, show);
+    for (const k of this.tracks.values()) if (k.target || !k.pin.hidden) this.pin(k.pin, camera, k.target, player, show);
+  }
+
+  pin(w, camera, target, player, show) {
+    const d = target && Math.hypot(target.x - player.pos.x, target.z - player.pos.z);
     if (!show || !target || d < 7) { if (!w.hidden) w.hidden = true; return; }
     w.hidden = false;
-    camera.updateMatrixWorld();
     const v = _wp.set(target.x, groundAt(target.x, target.z) + 2.5, target.z).applyMatrix4(camera.matrixWorldInverse);
     const W = innerWidth, H = innerHeight, m = Math.max(36, Math.min(W, H) * 0.08), top = Math.max(m, Math.min(W, H) * 0.16);
     let sx = 0, sy = 0, edge = v.z > -0.5;
@@ -371,9 +435,9 @@ export class Hud {
     w.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
     w.classList.toggle('edge', edge);
     w.classList.toggle('flip', edge && Math.cos(ang) < 0); // arrow below: distance above
-    this.el.wpArrow.style.transform = `rotate(${ang.toFixed(3)}rad) translateY(-1.15em)`;
+    w.children[0].style.transform = `rotate(${ang.toFixed(3)}rad) translateY(-1.15em)`;
     const txt = `${Math.round(d)} m`;
-    if (txt !== this.wpText) this.el.wpDist.textContent = this.wpText = txt;
+    if (w.children[2].textContent !== txt) w.children[2].textContent = txt;
   }
 }
 const _wp = new Vector3(), _ndc = new Vector3();

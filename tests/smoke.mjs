@@ -2,7 +2,7 @@
 // port and plays it in headless Chrome (software WebGL). It fails on any page error and on broken core
 // mechanics: hunt start, combat (attack turns, telegraphs, perfect dodge, counter), target lock, camera
 // collision, creature pathing, the guide to the objective, the valley map and the touch layout.
-// Run it with `npm test`; CI runs it before every deploy.
+// Run it with `npm test`.
 // CHROME_PATH picks the browser; otherwise the usual Chrome / Chromium / Edge install paths are tried.
 // Everything waits on game state, not wall time: software rendering runs at a few frames per second.
 import http from 'node:http';
@@ -710,8 +710,7 @@ try {
   const url = `http://127.0.0.1:${server.address().port}/`;
   browser = await puppeteer.launch({
     executablePath: exe, headless: true, pipe: true,
-    // --no-sandbox: CI runners (Ubuntu 24.04) block Chrome's user-namespace sandbox
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', ...(process.env.CI ? ['--no-sandbox'] : [])],
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
   });
   await desktop(browser, url, errors);
   await gamepad(browser, url, errors);

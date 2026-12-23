@@ -16,8 +16,8 @@ import { Poser, Spring, clip, sample, stride, flatFeet, E, clamp, clamp01, damp,
 
 const PI = Math.PI, HALF = PI / 2;
 // compiled static pose: [[bone, axis, value], ...]
-const pose = (o) => Object.entries(o).map(([k, v]) => [...k.split('.'), v]);
-const add = (q, P, w = 1) => { for (const [b, a, v] of P) if (q[b]) q[b][a] += v * w; };
+export const pose = (o) => Object.entries(o).map(([k, v]) => [...k.split('.'), v]);
+export const add = (q, P, w = 1) => { for (const [b, a, v] of P) if (q[b]) q[b][a] += v * w; };
 
 // ------------------------------------------------------------------ shared: falling dead on the ground
 // keyed in seconds; tipping over backward about the heels so the body ends flat on the ground (then enemies.js
@@ -373,6 +373,12 @@ function bat(e, a, q, s, dt, time) {
 }
 
 const KINDS = { ghoul, vampire, dracula: vampire, wolf, bride, witch, bat };
+// Body language of a creature from another module (src/bestiary/*.js): fn(e, a, q, s, dt, time) adds to the pose q.
+// s.act is what the body is doing ('move', 'atk', 'die'... or the id of the creature's own move, e.move), s.k its
+// progress (0..1), s.u the strike's (0..1 windup, 1..2 follow-through), s.sp the speed on the ground.
+export function registerKind(type, fn) { KINDS[type] = fn; }
+// clawing out of a grave (e.rise): arms first, bent double, straightening up as the ground lets go
+const RISE = pose({ 'armL.x': -2.4, 'armL.z': 0.3, 'armR.x': -2.4, 'armR.z': -0.3, 'foreL.x': -0.5, 'foreR.x': -0.5, 'spine.x': 0.5, 'neck.x': -0.6 });
 
 // enemies.js calls this right after damage(): the body recoils away from the blow
 export function hitReact(e, dirX, dirZ, heavy) {
@@ -413,14 +419,16 @@ export function animateCreature(e, dt, time, o) {
   const lz = a.vx * sf + a.vz * cf, lx = a.vx * cf - a.vz * sf;
   let sp = Math.hypot(lx, lz);
   if (e.dash || e.leap) sp = 0;
-  a.ph += sp * dt * (T.leap ? 1.25 : e.type === 'ghoul' ? 1.9 : e.type === 'witch' ? 2.1 : e.T.lunge || T.boss ? 1.35 : 1.6);
+  a.ph += sp * dt * (T.gait ? T.gait : T.leap ? 1.25 : e.type === 'ghoul' ? 1.9 : e.type === 'witch' ? 2.1 : e.T.lunge || T.boss ? 1.35 : 1.6);
   a.waitW = damp(a.waitW, o.wait ? 1 : 0, 4, dt);
 
   // what the body is doing
   let act = 'move', k = 0;
   const W = o.W;
   if (e.dying) act = 'die';
+  else if (e.rise > 0) { act = 'rise'; k = clamp01(1 - e.rise / o.rise); }
   else if (e.shield > 0) act = 'shield';
+  else if (e.move) { act = e.move.id; k = clamp01(e.move.t / e.move.dur); }
   else if (e.atk >= 0) act = 'atk';
   else if (e.cast > 0) { act = 'cast'; k = 1 - e.cast / o.cast; }
   else if (e.prep > 0) { act = e.prepKind === 'lunge' ? 'coil' : 'inhale'; k = 1 - e.prep / (e.prepKind === 'lunge' ? o.lunge : o.scream); }
@@ -463,7 +471,15 @@ export function animateCreature(e, dt, time, o) {
       s.flat = 0;
     }
   } else {
-    (KINDS[e.type] || ghoul)(e, a, q, s, dt, time);
+    (KINDS[e.type] || KINDS[T.like] || ghoul)(e, a, q, s, dt, time);
+    if (act === 'rise') add(q, RISE, 1 - k);
+    // poise broken: slumped and swaying, arms hanging
+    if (e.broken > 0) {
+      const w = Math.min(1, e.broken * 3);
+      if (q.spine) { q.spine.x += 0.55 * w; q.spine.z += 0.12 * Math.sin(time * 5) * w; }
+      if (q.head) { q.head.x += 0.5 * w; q.head.z += 0.25 * Math.sin(time * 4) * w; }
+      if (q.hips) q.hips.py -= 0.1 * w;
+    }
     // recoil from blows, on top of anything
     const fp = a.fp.step(0, dt), fr = a.fr.step(0, dt), j = Math.abs(a.jolt.step(0, dt));
     if (e.type === 'bat') { q.spin.x += fp * 0.8; q.wingL.z += j * 0.5; q.wingR.z -= j * 0.5; }

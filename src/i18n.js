@@ -22,13 +22,15 @@ export function translatePage() {
   set('#menu h2', 'The Night Hunter');
   set('.lore', 'When the sun goes down, the dead rise. Vampires, ghouls and bats take the forest.<br />With your runic blade, survive the nights and reap the souls of the creatures.');
   set('.controls.desk-only',
-    '<span>WASD</span> move &nbsp; <span>Mouse</span> camera &nbsp; <span>Shift</span> run &nbsp; <span>Space</span> jump<br />' +
-    '<span>Left click</span> sword (3-hit combo) &nbsp; <span>Right click / Ctrl</span> dodge &nbsp; <span>Q / F</span> silver crossbow &nbsp; <span>R</span> lock target<br />' +
-    '<span>V</span> blade Art (full Fury) &nbsp; <span>1-6 / X / wheel</span> swap rune &nbsp; <span>C</span> isometric camera<br />' +
-    'Vampires burn at dawn · Red eyes: dodge at the last instant to counter &nbsp; <span>Esc</span> pause &nbsp; <span>M</span> map &nbsp; <span>N</span> sound');
+    '<span>WASD</span> move &nbsp; <span>Mouse</span> camera &nbsp; <span>Shift</span> run &nbsp; <span>Space</span> jump &nbsp; <span>E</span> use &nbsp; <span>TAB</span> items<br />' +
+    '<span>Left click</span> sword combo &nbsp; <span>Hold</span> charged blow &nbsp; <span>In the air</span> plunge &nbsp; <span>After a dodge or a sprint</span> thrust<br />' +
+    '<span>Right click / Ctrl</span> dodge &nbsp; <span>Q / F</span> silver crossbow &nbsp; <span>G</span> throw an item &nbsp; <span>R</span> lock target<br />' +
+    '<span>V</span> blade Art (full Fury) &nbsp; <span>1-6 / X / wheel</span> swap rune &nbsp; <span>M</span> map &nbsp; <span>C</span> isometric camera &nbsp; <span>N</span> sound<br />' +
+    'Vampires burn at dawn · Red eyes: dodge at the last instant to counter');
   set('.controls.touch-only',
     '<span>Left side</span> move &nbsp; <span>Right side</span> drag the camera<br />' +
-    '<span>Sword</span> hold for the combo &nbsp; <span>Dodge</span> <span>Bow</span> <span>Jump</span> <span>Run</span> <span>Target</span><br />' +
+    '<span>Sword</span> hold for the combo &nbsp; <span>Heavy</span> hold and let go: charged blow &nbsp; in the air: plunge<br />' +
+    '<span>Dodge</span> <span>Bow</span> <span>Jump</span> <span>Run</span> <span>Target</span> &nbsp; <span>Throw</span> hurls the chosen item<br />' +
     '<span>Art</span> with full Fury &nbsp; <span>Rune</span> swaps the blade\'s power &nbsp; <span>Minimap</span> tap for the valley map<br />' +
     'Vampires burn at dawn · Red eyes: dodge at the last instant to counter');
   set('.rotate-hint', '↻ Turn the device sideways to play better');
@@ -41,7 +43,7 @@ export function translatePage() {
   set('#win h2', 'Count Dracula has been destroyed');
   set('#winRetry', 'HUNT AGAIN');
   set('#nightLbl', 'DUSK');
-  for (const [key, text] of [['Dodge', 'DODGE'], ['KeyQ', 'BOW'], ['Space', 'JUMP'], ['KeyR', 'TARGET'], ['KeyV', 'ART'], ['KeyX', 'RUNE']])
+  for (const [key, text] of [['Dodge', 'DODGE'], ['KeyQ', 'BOW'], ['Space', 'JUMP'], ['KeyR', 'TARGET'], ['KeyV', 'ART'], ['KeyX', 'RUNE'], ['Heavy', 'HEAVY'], ['KeyG', 'THROW']])
     set(`#touch [data-key="${key}"] small`, text);
   set('#tbSprint small', 'RUN');
   label('#tbPause', 'Pause');
@@ -49,5 +51,7 @@ export function translatePage() {
   label('#touch [data-key="KeyR"]', 'Lock target');
   label('#tbArt', 'Blade Art');
   label('#tbRune', 'Swap rune');
+  label('#touch [data-key="Heavy"]', 'Charged blow');
+  label('#tbToss', 'Throw item');
   label('#tbMap', 'Map');
 }

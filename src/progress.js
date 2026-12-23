@@ -104,7 +104,8 @@ export function addXp(save, amount) {
 
 export function newSave(difficulty = 'normal') {
   return {
-    v: VERSION, difficulty, chapter: 0, cycle: 0, level: 1, xp: 0, picks: 0, perks: {}, purse: 0, // purse: souls to spend at the merchant
+    v: VERSION, difficulty, chapter: 0, step: 0, sites: [], cycle: 0, level: 1, xp: 0, picks: 0, perks: {}, purse: 0,
+    // step: of the chapter; sites: what the step asks for that is already done (campaign.js); purse: souls to spend
     // sword runes found, the one in the blade and the kills made with each (mastery, see runes.js)
     runes: { owned: ['aco'], active: 'aco', kills: {} },
     stats: { kills: 0, souls: 0, deaths: 0, time: 0 }, pos: null, savedAt: 0,

@@ -1,9 +1,9 @@
 // Game controllers (standard mapping: Xbox / PlayStation / most USB and Bluetooth pads). Polled every frame and
 // turned into the same virtual keys the keyboard and the touch buttons use, so the game loop needs no special
 // case. What a button does depends on the context main.js reports:
-//   play  — left stick move, right stick camera, A jump, B dodge, X/RB sword (hold for the combo), Y crossbow,
-//           RT blade Arte, D-pad ◀ ▶ sword runes, LB/R3 lock target, LT/L3 sprint, Back inventory, Start pause,
-//           D-pad up pick up, D-pad down the valley map
+//   play  — left stick move, right stick camera, A jump, B dodge, X sword (hold for the combo), RB heavy blow (hold
+//           to charge it, let go to strike), Y crossbow, R3 throw an item, RT blade Arte, D-pad ◀ ▶ sword runes,
+//           LB lock target, LT/L3 sprint, Back inventory, Start pause, D-pad up use / pick up, D-pad down the valley map
 //   ui    — inventory, perk cards and the valley map: D-pad / left stick move the cursor, A confirm, B back,
 //           Back/Start close
 //   menu  — title, pause, death and victory screens: A or Start presses the main button, B closes the settings
@@ -92,7 +92,8 @@ export class Gamepads {
       inp.dx += rx * LOOK * dt;
       inp.dy += ry * LOOK * dt;
       this.hold('ShiftLeft', down(B.LT) || down(B.L3));
-      const sword = down(B.X) || down(B.RB);
+      this.hold('Heavy', down(B.RB));
+      const sword = down(B.X);
       this.hold('Mouse0', sword);
       if (sword && (this.repeat -= dt) <= 0) { this.repeat = REPEAT; inp.press('Mouse0'); }
       if (!sword) this.repeat = 0;
@@ -104,7 +105,7 @@ export class Gamepads {
       tap(B.LEFT, 'RunePrev');
       tap(B.RIGHT, 'KeyX');
       tap(B.LB, 'KeyR');
-      tap(B.R3, 'KeyR');
+      tap(B.R3, 'KeyG');
       tap(B.BACK, 'Tab');
       tap(B.START, 'GamepadPause');
       tap(B.UP, 'KeyE');

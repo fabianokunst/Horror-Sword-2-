@@ -5,15 +5,21 @@ import * as THREE from 'three';
 import { RetroRenderer, lambert, glowSprite, pixelTexture } from './ps1.js';
 import { MIST } from './fog.js';
 import { World, heightAt, groundAt, WATER, findSpawn, CASTLE } from './world.js';
+import { Bus } from './bus.js';
 import { Player } from './player.js';
 import { Enemies } from './enemies.js';
+import { Hazards } from './hazards.js';
 import { Effects } from './effects.js';
 import { Input } from './input.js';
 import { UiCursor } from './cursor.js';
 import { TouchControls } from './touch.js';
 import { Hud } from './hud.js';
+import { CombatText } from './combattext.js';
 import { Inventory } from './inventory.js';
 import { Campaign, roman } from './campaign.js';
+import { Quests } from './quests.js';
+import { Streak } from './streak.js';
+import { buildExtras } from './extras.js';
 import { HuntMenu } from './menu.js';
 import { initAudio, sfx, updateAmbient, setListener, setPaused, toggleMute, isMuted, setVolumes } from './audio.js';
 import { Gamepads } from './gamepad.js';
@@ -113,22 +119,25 @@ const water = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 52, 52).rotateX(-
 scene.add(water);
 
 // ------------------------------------------------------------------ game objects
+const bus = new Bus(); // what happens in the hunt, told to the systems around the core (bus.js, extras.js)
 const world = new World(scene);
 const fx = new Effects(scene);
 const player = new Player(scene);
 const enemies = new Enemies(scene, fx);
-enemies.world = world;
+const hazards = new Hazards({ scene, fx, player, enemies });
+Object.assign(enemies, { world, bus, hazards });
 const input = new Input(renderer.domElement);
 const touch = new TouchControls(input);
 const pads = new Gamepads(input);
 // the mouse pointer drawn on the choice screens, where the real one stays locked (and hidden)
 const ptr = new UiCursor();
 // (the valley map too: the controller and the mouse leave the camera alone while it is open)
-const choosing = () => state === 'inv' || state === 'levelup' || state === 'shop' || state === 'map';
+const choosing = () => state === 'inv' || state === 'levelup' || state === 'shop' || state === 'map' || state === 'panel';
 // view, camera sensitivity, inverted Y and vibration from the settings panel (applied in applyPrefs below)
 const prefs = { iso: false, sens: 1, invertY: false, vibrate: true, waypoint: true };
 const LOOK_K = 0.0024; // radians per mouse pixel at 100% sensitivity
 const hud = new Hud();
+const texts = new CombatText(); // damage numbers and the plates over the creatures
 const inv = new Inventory(scene, player, fx, renderer);
 const lock = new LockOn(scene);
 lock.btn = document.querySelector('#touch [data-key="KeyR"]');
@@ -154,12 +163,25 @@ function buzz(ms, strong) {
   if (input.touch) navigator.vibrate?.(ms);
   pads.rumble(ms * 2, strong);
 }
-enemies.onPlayerHit = () => {
+enemies.onPlayerHit = (dmg) => {
   sfx.hurt(); hud.hurt(); fx.shake += 0.5; player.flash = 0.1;
   buzz(60, 0.8);
+  bus.emit('hurt', { dmg });
 };
+enemies.onDamage = (e, dmg, by, strong) => texts.hit(e, dmg, by, strong);
+enemies.onText = (e, text, color) => texts.word(e, text, color);
+enemies.onDeflect = () => { hitstop = Math.max(hitstop, 0.05); buzz(30, 0.4); };
+// a tough creature's poise gives way: a beat of silence, then it is all the hunter's
+enemies.onBreak = (e) => {
+  texts.word(e, L('POSTURA QUEBRADA', 'POISE BROKEN'), 0xffffff, 24);
+  hitstop = Math.max(hitstop, 0.09);
+  fx.shake += 0.4;
+  buzz(50, 0.7);
+};
+enemies.spawner.onWave = (pack) => { hud.warn(pack.text); sfx.wave(); };
 // a roll at the last instant before a blow: slow motion for the creatures and a counter window for the blade
-enemies.onPerfectDodge = () => {
+enemies.onPerfectDodge = (e) => {
+  bus.emit('perfect', { e });
   witch = WITCH;
   player.perfectDodge(WITCH + 0.5);
   sfx.perfect();
@@ -193,13 +215,26 @@ blade.onFire = (hits) => {
   fx.shake += 0.8;
   buzz(90, 0.9);
 };
+// the held blade is ready: a glint runs along it
+player.onCharged = () => {
+  sfx.charged();
+  fx.burst(player.anim.bladeTip.clone(), blade.slashColor(true), 16, { speed: 3, up: 2, gravity: 0, life: 0.4, size: 0.12 });
+};
+// what the blade strikes besides creatures and coffins: tombs, crates, barrels... (extras.js)
+const strikeThings = (def) => extras.reduce((n, x) => n + (x.swing?.(player, def) || 0), 0);
+blade.onArt = strikeThings;
 const _dust = new THREE.Vector3();
 player.onSwing = (combo, def) => {
   sfx.swing(combo);
-  const heavy = def.vertical || def.counter; // counter hits after a perfect dodge land like the finisher
-  fx.slash(player.pos, player.facing, def.vertical, blade.slashColor(combo === 2 || def.counter));
-  // the overhead finisher hits the ground in front of the hunter: a spray of earth where the blade lands
-  if (def.vertical) fx.burst(_dust.set(player.pos.x + Math.sin(player.facing) * 2, player.pos.y + 0.1, player.pos.z + Math.cos(player.facing) * 2), 0x7a6a50, 14, { speed: 4, up: 2.5, life: 0.5, size: 0.13 });
+  const plunge = def.by === 'plunge';
+  const heavy = def.vertical || def.counter || def.by === 'heavy'; // counter hits after a perfect dodge land like the finisher
+  if (!plunge) fx.slash(player.pos, player.facing, def.vertical, blade.slashColor(heavy));
+  // the overhead finisher hits the ground in front of the hunter (the plunge, all around): a spray of earth
+  if (plunge) {
+    fx.ring(player.pos, blade.slashColor(true), def.range, 0.35);
+    fx.burst(_dust.copy(player.pos).setY(player.pos.y + 0.1), 0x7a6a50, 26, { speed: 7, up: 3, life: 0.5, size: 0.14 });
+    fx.shake += 0.3;
+  } else if (def.vertical) fx.burst(_dust.set(player.pos.x + Math.sin(player.facing) * 2, player.pos.y + 0.1, player.pos.z + Math.cos(player.facing) * 2), 0x7a6a50, 14, { speed: 4, up: 2.5, life: 0.5, size: 0.13 });
   const struck = [];
   const hits = enemies.hitArc(player, inv.damageMul > 1 ? { ...def, dmg: def.dmg * inv.damageMul } : def, (e) => {
     struck.push(e);
@@ -207,10 +242,10 @@ player.onSwing = (combo, def) => {
   });
   blade.afterSwing(struck, def, combo);
   if (hits) player.heal(hits * player.stats.lifesteal); // "Sede de Sangue" perk
-  const n = hits + world.hitCoffins(player, def, fx);
+  const n = hits + world.hitCoffins(player, def, fx) + strikeThings(def);
   if (n > 0) {
     sfx.hit(heavy);
-    hitstop = heavy ? 0.09 : 0.05;
+    hitstop = Math.max(hitstop, def.full ? 0.12 : heavy ? 0.09 : 0.05);
     fx.shake += heavy ? 0.45 : 0.25;
   }
 };
@@ -218,28 +253,53 @@ player.onSwing = (combo, def) => {
 // ------------------------------------------------------------------ campaign: chapters (coffins → blood moon → the Count), XP, saves
 // The chapter sequence, objective line, coffin events and checkpoints live in campaign.js.
 let finalFight = false;
-const campaign = new Campaign({ world, enemies, player, hud, fx });
+const quests = new Quests({ scene, world, player, enemies, fx, hud, hazards });
+const campaign = new Campaign({ world, enemies, player, hud, fx, quests, bus });
 campaign.inv = inv;
 campaign.blade = blade;
 inv.blade = blade; // the Incenso de Ira fills the Fúria bar
 campaign.onVictory = () => setTimeout(showWin, 3500);
 // shrines (rest + checkpoint) and Borgo's merchant
 const interact = new Interact({ scene, world, player, campaign, inv, hud, fx });
+interact.bus = bus;
+// a full-screen choice of one of the systems around the core (blacksmith, notice board...): the hunt waits meanwhile
+let panel = null;
+function openPanel(p) {
+  panel = p;
+  state = 'panel';
+  touch.show(false);
+  p.open();
+}
+// those systems and what they get to work with (extras.js)
+const G = {
+  scene, world, enemies, player, hud, fx, inv, campaign, blade, interact, input, bus, hazards, texts, quests, openPanel,
+  spawner: enemies.spawner, calm: false,
+  get save() { return campaign.save; },
+  get night() { return night; },
+  get isNight() { return wasNight; },
+  get dayAmt() { return dayAmt; },
+  get dayT() { return dayT; },
+};
+G.streak = new Streak(G);
+const extras = [quests, ...buildExtras(G)];
+for (const x of extras) if (x.near) interact.sources.push((pos) => x.near(pos));
+const now = { time: 0, dayT: 0, dayAmt: 1, isNight: false, night: 0 }; // this frame, for their hooks
+let marksT = 0;
+
 function useOrPickup() {
   const r = interact.use(night);
   if (r === 'shop') { state = 'shop'; touch.show(false); }
   else if (!r) inv.pickup();
 }
 interact.onTap = () => { if (state === 'play') useOrPickup(); };
-world.onPlaceEnter = (p) => hud.message(p.name.toUpperCase(), p.sub, 3);
+world.onPlaceEnter = (p) => { hud.message(p.name.toUpperCase(), p.sub, 3); bus.emit('place', { p }); };
 function startFinalFight() {
   if (finalFight) return;
   finalFight = true;
   dayT = 0.75; // midnight under a blood moon
   bloodMoon = true;
   enemies.spawnAt('dracula', world.arena.x, world.arena.z - 14);
-  enemies.spawnAt('bride', world.arena.x - 8, world.arena.z - 8);
-  enemies.spawnAt('bride', world.arena.x + 8, world.arena.z - 8);
+  for (const s of [-1, 1]) enemies.spawnAt('bride', world.arena.x + 8 * s, world.arena.z - 8, { arrive: 'sky' });
   hud.message(L('CONDE DRÁCULA', 'COUNT DRACULA'), L('Bem-vindo ao meu castelo, caçador.', 'Welcome to my castle, hunter.'), 5);
   campaign.onFinalFight();
   sfx.boss();
@@ -305,6 +365,9 @@ function startRun(save) {
   night = save.stats.nights || 0;
   wasNight = Math.sin(dayT * Math.PI * 2) * 0.9 - 0.2 < -0.05; // same test as updateSky, so no false nightfall
   camYaw = player.facing + Math.PI;
+  texts.clear();
+  for (const x of extras) x.start?.(campaign.save);
+  bus.emit('run', { save: campaign.save });
 }
 
 playBtn.addEventListener('click', () => {
@@ -406,6 +469,7 @@ function applyPrefs(v) {
   prefs.vibrate = v.vibrate;
   prefs.waypoint = v.waypoint;
   hud.mapRotate = v.mapRotate;
+  texts.numbers = v.numbers;
   setVolumes({ music: v.vMusic / 100, sfx: v.vSfx / 100, amb: v.vAmb / 100 });
 }
 settings.onChange = (v) => { retro.apply(v); applyPrefs(v); };
@@ -419,7 +483,7 @@ retro.apply(settings.values);
 applyPrefs(settings.values);
 
 // controllers: a hint the first time one connects; A/Start press the main button of title, pause, death and victory
-pads.onConnect = () => hud.toast(L('Controle conectado · A pula · X espada · B esquiva · Y besta · LB alvo · LT corre', 'Controller connected · A jump · X sword · B dodge · Y crossbow · LB target · LT run'));
+pads.onConnect = () => hud.toast(L('Controle conectado · A pula · X espada · RB golpe carregado · B esquiva · Y besta · LB alvo · LT corre', 'Controller connected · A jump · X sword · RB charged blow · B dodge · Y crossbow · LB target · LT run'));
 pads.onMenuPress = (b) => {
   if (settings.isOpen) { if (b === 'B') settings.close(); return; }
   if (b === 'B') return;
@@ -454,6 +518,8 @@ const C = {
 };
 const sky = new THREE.Color(), tmp = new THREE.Color();
 const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
+// what the systems around the core may still change in this frame's sky (weather, omens)
+const env = { sky, fog: scene.fog, mist: MIST, sun, hemi, stars, moon, moonGlow, tint: retro.material.uniforms.uTint.value, dayAmt: 1, isNight: false, blood: false, dt: 0 };
 
 function updateSky(dt) {
   const ang = dayT * Math.PI * 2;
@@ -467,18 +533,18 @@ function updateSky(dt) {
   bloodMoon = finalFight || campaign.bloodMoon; // chapters V and VI turn every night red
   if (isNight && !wasNight) {
     night++;
+    bus.emit('nightfall', { night });
     campaign.onNightfall(night);
     if (bloodMoon) sfx.bloodMoon();
     else sfx.bell(3);
   } else if (!isNight && wasNight) {
     campaign.onDawn();
+    bus.emit('dawn', { night });
     sfx.dawn();
   }
   wasNight = isNight;
 
   sky.copy(bloodMoon ? C.blood : C.night).lerp(C.day, dayAmt).lerp(C.dusk, dusk * 0.6);
-  scene.background.copy(sky);
-  scene.fog.color.copy(sky);
   scene.fog.near = 6 + dayAmt * 20;
   scene.fog.far = 70 + dayAmt * 90;
   // valley mist (fog.js): thick up to a few meters above the hunter's ground, thinning above that, so the
@@ -513,7 +579,11 @@ function updateSky(dt) {
   sunDisc.position.copy(view.position).addScaledVector(sunDir, 420);
   sunDisc.visible = elev > -0.15;
 
-  retro.material.uniforms.uTint.value.set(1, bloodMoon && isNight ? 0.88 : 1, bloodMoon && isNight ? 0.9 : 1);
+  env.tint.set(1, bloodMoon && isNight ? 0.88 : 1, bloodMoon && isNight ? 0.9 : 1);
+  Object.assign(env, { dayAmt, isNight, blood: bloodMoon, dt });
+  for (const x of extras) x.sky?.(env);
+  scene.background.copy(sky);
+  scene.fog.color.copy(sky);
   return isNight;
 }
 
@@ -570,6 +640,21 @@ const camLook = new THREE.Vector3();
 const camBack = new THREE.Vector3();
 const witchTint = new THREE.Vector3();
 let camDist = 7; // current camera distance, pulled in by walls (see camcollide.js)
+let heldT = 0; // seconds the sword button has been held (a charged blow, see player.js startCharge)
+const HOLD = 0.26; // held longer than this, it stops being a click
+
+// A screen over the waiting hunt (inventory, map, merchant, panels): closing it returns to the hunt; losing the
+// pointer lock (Esc, or switching to the mouse) closes it into the pause menu. In freeLook the lock was refused
+// (re-lock too soon after Esc, iframes), so there is nothing to lose. handle() returns false once it wants to close.
+function overScreen(handle, close) {
+  const lost = !input.touch && !input.locked && !input.freeLook;
+  if (!lost && handle()) return true;
+  close();
+  state = 'play';
+  touch.show(input.touch);
+  if (lost) pause();
+  return false;
+}
 
 function frame() {
   requestAnimationFrame(frame);
@@ -623,12 +708,19 @@ function frame() {
       // without pointer lock the browser never reports Esc as a lock change, so pause by key here
       if ((!input.locked && (input.hit('Escape') || input.hit('KeyP'))) || input.hit('GamepadPause')) pause();
       if (input.hit('KeyR')) lock.toggle(player, enemies, camAim);
-      if (input.hit('Mouse0')) {
-        const t = lock.target || enemies.target(player, camAim, 6, 1.3);
-        const aim = t ? Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z)
-          : Math.hypot(mv.x, mv.z) > 0 ? Math.atan2(mv.x, mv.z) : camAim;
-        player.tryAttack(aim);
-      }
+      // the sword: at the locked or nearest creature ahead, else where the hunter walks or the camera looks. A click
+      // strikes; holding the button (or the controller's RB, the touch PESADO) gathers a heavy blow until it is let go
+      const aim = (reach = 6, cone = 1.3) => {
+        const t = lock.target || enemies.target(player, camAim, reach, cone);
+        return t ? Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z) : Math.hypot(mv.x, mv.z) > 0 ? Math.atan2(mv.x, mv.z) : camAim;
+      };
+      if (input.hit('Mouse0')) player.tryAttack(aim());
+      const heavyKey = input.down('Heavy');
+      heldT = input.held ? heldT + rawDt : 0;
+      if (heavyKey || heldT > HOLD) player.startCharge();
+      else if (player.charge) player.release(aim());
+      // G throws the item in hand (inventory.js)
+      if (input.hit('KeyG')) inv.toss?.(aim(16, 0.9), lock.target || enemies.target(player, camAim, 16, 0.9));
       // (Dodge: the controller's B and the touch ESQUIVA button)
       if ((input.hit('Mouse2') || input.hit('ControlLeft') || input.hit('Dodge')) && player.tryRoll(mv.x, mv.z)) {
         sfx.dodge();
@@ -664,7 +756,13 @@ function frame() {
       const k = Math.min(1, witch / 0.25);
       retro.material.uniforms.uTint.value.multiply(witchTint.set(1 - 0.2 * k, 1 - 0.06 * k, 1 + 0.12 * k));
     }
-    if (state === 'play') campaign.update(dt, { dayT, isNight });
+    Object.assign(now, { time, dayT, dayAmt, isNight, night });
+    if (state === 'play') {
+      campaign.update(dt, now);
+      G.streak.update(dt);
+      for (const x of extras) x.update?.(dt, now);
+    }
+    if (finalFight && enemies.boss) enemies.spawner.quiet = 1; // the duel: only what the Count himself calls
     if (world.gate.open && !finalFight && !player.dead && world.inArena(player.pos.x, player.pos.z)) startFinalFight();
 
     player.update(dt, mv, world, time);
@@ -679,6 +777,7 @@ function frame() {
       deadTimer = 2.2;
       sfx.die();
       touch.show(false);
+      bus.emit('death', {});
       campaign.onDeath(); // rewinds the save to the checkpoint (or erases it on Pesadelo)
     }
     if (state === 'dead' && deadTimer > 0 && (deadTimer -= rawDt) <= 0) {
@@ -692,47 +791,19 @@ function frame() {
     goal = campaign.objective();
     const mapKey = input.touch ? L('MAPA', 'MAP') : `<b>${pads.active ? '↓' : 'M'}</b> ${L('MAPA', 'MAP')}`;
     hud.update(rawDt, { player, enemies, world, time: dayT, night, label, camYaw, objective: goal.text, target: goal.target, hunter: campaign.hunter, purse: campaign.save.purse || 0, mapKey, shrines: interact.shrines });
+    if ((marksT -= rawDt) <= 0) { marksT = 0.25; hud.marks = extras.flatMap((x) => x.marks?.() || []); }
     if (state === 'play' && campaign.save.picks > 0) openLevelUp();
     audioFrame(dt, time);
   } else {
+    player.charge = null; // a blow held back is not kept for later
     if (state === 'levelup') {
       const key = hud.perkInput(input);
       if (key) choosePerk(key);
-    }
-    if (state === 'shop') {
-      // like the inventory: closing (or losing the pointer lock) returns to the hunt / the pause menu
-      const lost = !input.touch && !input.locked && !input.freeLook;
-      if (lost || !interact.handle(input)) {
-        interact.close();
-        state = 'play';
-        touch.show(input.touch);
-        if (lost) pause();
-      }
-    }
-    if (state === 'map') {
-      // like the inventory: closing returns to the hunt; losing the pointer lock (Esc) falls into the pause menu
-      const lost = !input.touch && !input.locked && !input.freeLook;
-      if (lost || !worldMap.handle(input)) {
-        worldMap.close();
-        sfx.paper(false);
-        state = 'play';
-        touch.show(input.touch);
-        if (lost) pause();
-      } else {
-        worldMap.draw({ player, target: goal.target, path: hud.path, coffins: world.coffins, shrines: interact.shrines, night, merchant: world.merchantSpot, time: elapsed });
-      }
-    }
-    if (state === 'inv') {
-      // Esc (or switching to mouse) drops the pointer lock: close the inventory and fall into the pause menu.
-      // In freeLook the lock was refused (re-lock too soon after Esc, iframes), so there is nothing to lose.
-      const lost = !input.touch && !input.locked && !input.freeLook;
-      if (lost || !inv.handle(input)) {
-        inv.close();
-        state = 'play';
-        touch.show(input.touch);
-        if (lost) pause();
-      }
-    }
+    } else if (state === 'shop') overScreen(() => interact.handle(input), () => interact.close());
+    else if (state === 'panel') overScreen(() => panel.handle(input), () => panel.close());
+    else if (state === 'inv') overScreen(() => inv.handle(input), () => inv.close());
+    else if (state === 'map' && overScreen(() => worldMap.handle(input), () => { worldMap.close(); sfx.paper(false); }))
+      worldMap.draw({ player, target: goal.target, path: hud.path, coffins: world.coffins, shrines: interact.shrines, night, merchant: world.merchantSpot, marks: hud.marks, time: elapsed });
     // menu / pause: slow cinematic orbit
     if (state === 'menu') camYaw += rawDt * 0.08;
     updateSky(0);
@@ -740,6 +811,7 @@ function frame() {
     world.update(player.pos.x, player.pos.z, time);
   }
 
+  for (const x of extras) x.frame?.(rawDt, now);
   fx.update(dt, time, player.pos, 1 - dayAmt);
   inv.update(dt, time, state, world);
   interact.update(rawDt, { play: state === 'play', night, touch: input.touch });
@@ -773,6 +845,7 @@ function frame() {
     camera.lookAt(camTarget);
   }
   hud.waypoint(view, goal.target, player, state === 'play' && prefs.waypoint);
+  texts.update(dt, view, player, enemies, state === 'play' || state === 'dead');
 
   retro.render(scene, view);
   // after this frame's state changes: until the next one the mouse points at the choice screen or plays
@@ -789,7 +862,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 if (import.meta.env.DEV) {
   window.__hs = {
-    player, enemies, world, sfx, campaign, lock, camera, camCol, isoView, settings, retro, scene, interact, inv, input, ptr, blade, hud, worldMap, setDay: (t) => (dayT = t), setNight: (n) => (night = n),
+    player, enemies, world, sfx, campaign, lock, camera, camCol, isoView, settings, retro, scene, interact, inv, input, ptr, blade, hud, worldMap, G, bus, hazards, texts, quests, extras, setDay: (t) => (dayT = t), setNight: (n) => (night = n),
     state: () => state, witch: () => witch, cam: () => camYaw, camDist: () => camDist,
     setCam: (yaw, pitch) => { camYaw = yaw; if (pitch != null) camPitch = pitch; },
   };
