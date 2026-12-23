@@ -4,7 +4,7 @@
 //   rain     blood falls where the hunter stands, again and again: keep moving, or go and make him stop
 //   lanes    (from the second phase on) the ground lights up in strips, first some, then the others: step across
 //   mirrors  he hides among reflections of himself; reflections do not bleed, he does: strike the right one in time
-//   drain    a thread of blood from the hunter's heart to his hand: cut it with a bolt or a blow, or walk out of reach
+//   drain    a thread of blood from the hunter's heart to his hand: cut it with a bolt or a blow, get out of reach or behind the fountain
 //   dark     (in the third) the night closes in and he comes out of it three times: listen, and watch for the eyes
 // Before the duel he has something to say, and it depends on what the hunter did in the valley (greet).
 import * as THREE from 'three';
@@ -25,6 +25,7 @@ const TRICKS = {
 };
 const REST = [, [6, 8], [4.5, 7], [3.2, 5]]; // seconds between two tricks, by phase
 const BLOOD = 0xe01028, VIOLET = 0x8a2ad0, THREAD = 18;
+const UP = new THREE.Vector3(0, 1, 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 registerSfx({
@@ -239,7 +240,7 @@ export class Count {
     if ((M.tick = (M.tick ?? 0) - dt) > 0) return;
     M.tick = 0.25;
     if (M.n++ % 2 === 0) sfx.thread(e.pos);
-    if (!M.n || M.n === 1) G.hud.warn(L('Ele bebe o seu sangue! Corte o elo: besta, golpe ou distância', 'He is drinking your blood! Cut the thread: bolt, blow or distance'));
+    if (!M.n || M.n === 1) G.hud.warn(L('Ele bebe o seu sangue! Corte o elo: besta, golpe ou a fonte entre vocês', 'He is drinking your blood! Cut the thread: a bolt, a blow or the fountain between you'));
     p.bleed(e.dmg * 0.085, 'blood');
     e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.006);
   }
@@ -334,22 +335,21 @@ export class Count {
     add(!d.saved, L('Você passou por gente gritando na estrada e não parou. Vamos nos entender bem.', 'You walked past people screaming on the road and did not stop. We shall get along.'));
     return out.slice(0, 2);
   }
-}
-const UP = new THREE.Vector3(0, 1, 0);
 
-// ------------------------------------------------------------------ after him: what became of everyone (victory screen)
-export function epilogue(G) {
-  const { story } = G, d = story.data, q = story.tale, end = q.andrei.d.end, out = [];
-  out.push(q.matei.done ? L('Matei cresceu. Ainda usa o cachecol, que agora mal dá a volta no pescoço.', 'Matei grew up. He still wears the scarf, though it barely goes around his neck now.')
-    : L('Ilinca ainda deixa uma vela na janela, virada para a floresta.', 'Ilinca still leaves a candle in the window, facing the forest.'));
-  if (end === 'truth') out.push(L('Radu fez uma cruz de ferro para o homem que enforcaram no lugar dele. Leva flores aos domingos.', 'Radu made an iron cross for the man they hanged in his place. He brings flowers on Sundays.'));
-  else if (end === 'secret') out.push(L('Radu nunca contou. Dizem que martela até tarde para não ouvir a corda ranger.', 'Radu never told. They say he hammers until late so as not to hear the rope creak.'));
-  else if (end === 'wrong') out.push(L('Na colina da forca, o vento ainda repete um nome que não é o certo.', 'On Gallows Hill the wind still repeats a name that is not the right one.'));
-  if (q.sinos.done) out.push(L('Os quatro sinos tocam toda noite. Nicu diz que os mortos nunca foram tão educados.', 'The four bells ring every night. Nicu says the dead have never been so polite.'));
-  if (q.flores.done) out.push(L('Baba Dochia plantou flores da lua na janela. Só abrem quando ninguém faz barulho.', 'Baba Dochia planted moonflowers on her windowsill. They only open when no one makes a sound.'));
-  if (q.cavaleiro.done) out.push(L('Um cavalo sem dono pasta perto da ponte. Aceita maçãs, mas não sela.', 'A horse with no owner grazes near the bridge. It takes apples, but no saddle.'));
-  if (q.paginas.done) out.push(L('O diário de Van Helsing está completo. A última página, em branco, é sua.', "Van Helsing's journal is complete. The last page, a blank one, is yours."));
-  if (d.saved) out.push(d.saved === 1 ? L('Uma pessoa voltou da estrada por sua causa. Batizou o filho com o seu nome.', 'One person came back from the road because of you, and named a child after you.')
-    : L(`${d.saved} pessoas voltaram da estrada por sua causa. A praça ficou pequena para a festa.`, `${d.saved} people came back from the road because of you. The square was too small for the feast.`));
-  return out.slice(0, 5);
+  // ---------------------------------------------------------------- after him: what became of everyone (victory screen)
+  epilogue() {
+    const { story } = this.G, d = story.data, q = story.tale, end = q.andrei.d.end, out = [];
+    out.push(q.matei.done ? L('Matei cresceu. Ainda usa o cachecol, que agora mal dá a volta no pescoço.', 'Matei grew up. He still wears the scarf, though it barely goes around his neck now.')
+      : L('Ilinca ainda deixa uma vela na janela, virada para a floresta.', 'Ilinca still leaves a candle in the window, facing the forest.'));
+    if (end === 'truth') out.push(L('Radu fez uma cruz de ferro para o homem que enforcaram no lugar dele. Leva flores aos domingos.', 'Radu made an iron cross for the man they hanged in his place. He brings flowers on Sundays.'));
+    else if (end === 'secret') out.push(L('Radu nunca contou. Dizem que martela até tarde para não ouvir a corda ranger.', 'Radu never told. They say he hammers until late so as not to hear the rope creak.'));
+    else if (end === 'wrong') out.push(L('Na colina da forca, o vento ainda repete um nome que não é o certo.', 'On Gallows Hill the wind still repeats a name that is not the right one.'));
+    if (q.sinos.done) out.push(L('Os quatro sinos tocam toda noite. Nicu diz que os mortos nunca foram tão educados.', 'The four bells ring every night. Nicu says the dead have never been so polite.'));
+    if (q.flores.done) out.push(L('Baba Dochia plantou flores da lua na janela. Só abrem quando ninguém faz barulho.', 'Baba Dochia planted moonflowers on her windowsill. They only open when no one makes a sound.'));
+    if (q.cavaleiro.done) out.push(L('Um cavalo sem dono pasta perto da ponte. Aceita maçãs, mas não sela.', 'A horse with no owner grazes near the bridge. It takes apples, but no saddle.'));
+    if (q.paginas.done) out.push(L('O diário de Van Helsing está completo. A última página, em branco, é sua.', "Van Helsing's journal is complete. The last page, a blank one, is yours."));
+    if (d.saved) out.push(d.saved === 1 ? L('Uma pessoa voltou da estrada por sua causa. Batizou o filho com o seu nome.', 'One person came back from the road because of you, and named a child after you.')
+      : L(`${d.saved} pessoas voltaram da estrada por sua causa. A praça ficou pequena para a festa.`, `${d.saved} people came back from the road because of you. The square was too small for the feast.`));
+    return out.slice(0, 5);
+  }
 }

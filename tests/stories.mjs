@@ -259,3 +259,56 @@ export async function roads(page, check) {
   });
   check('roads: a star, a cursed chest, a duel and a stranger, each paid and over', met.star === true && met.chest === true && met.duel === true && met.stranger === true && met.over, met);
 }
+
+// the last duel (after roads(), on the same page)
+export async function duel(page, check) {
+  const talk = await page.evaluate(async () => {
+    const h = __hs, G = h.G, d = G.story.data;
+    d.count = G.count.greeted = false;
+    d.saved = 4;
+    h.blade.fury = 0;
+    let went = 0;
+    G.count.greet(() => went++);
+    await T.frames(3);
+    const said = [document.getElementById('talk').textContent];
+    await T.talk([2]);
+    await T.frames(4);
+    G.count.greet(() => went++); // the second time he goes straight to it
+    return { went, open: said[0].includes('Drácula'), gossip: G.count.gossip().length, full: h.blade.ready, end: G.count.epilogue(), state: h.state() };
+  });
+  check('the Count: speaks once, about what the hunter did; the epilogue remembers everyone', talk.went === 2 && talk.open && talk.gossip === 2 && talk.full && talk.end.length > 2 && talk.state === 'play', talk);
+
+  const tricks = await page.evaluate(async () => {
+    const h = __hs, G = h.G, en = h.enemies, A = { x: h.world.arena.x + 13, z: h.world.arena.z + 2 }, out = {};
+    G.calm = false;
+    en.reset();
+    h.setDay(0.75);
+    h.player.maxHp = h.player.hp = 1e6;
+    T.put({ x: A.x, z: A.z + 3 }, 0, 0, Math.PI);
+    await T.frames(4);
+    const B = en.spawnAt('dracula', A.x, A.z - 5), c = () => ({ en, player: h.player, world: h.world, dt: 0.05, dist: Math.hypot(h.player.pos.x - B.pos.x, h.player.pos.z - B.pos.z), dx: h.player.pos.x - B.pos.x, dz: h.player.pos.z - B.pos.z, time: 0 });
+    // his mind is called by hand, so the check does not depend on the speed of the machine
+    const spawn = en.spawn; en.spawn = () => null;
+    G.calm = true;
+    const go = (id, stage, t) => { Object.assign(B, { stage, seen: stage, move: null, atk: -1, cast: 0, prep: 0, dash: null, trickCd: 0, next: id, stun: 0, broken: 0, poise: 0, shield: 0 }); B.pos.x = A.x; B.pos.z = A.z - (id === 'cape' ? 0 : 5); h.hazards.clear(); for (let i = 0; i < t / 0.05; i++) B.T.think(B, 0.05, c()); };
+    go('cape', 1, 0.1); out.cape = h.hazards.warns.length === 1;
+    go('rain', 2, 2); out.rain = h.hazards.warns.length >= 3;
+    go('lanes', 2, 1.3); out.lanes = h.hazards.warns.length === 9;
+    const hp0 = h.player.hp;
+    B.hp = B.maxHp * 0.6;
+    go('drain', 2, 2); out.drain = G.count.thread.visible && h.player.hp < hp0 && B.hp > B.maxHp * 0.6;
+    en.damage(B, 0.1, 0, 1, 0, 'bolt'); out.cut = !G.count.thread.visible && !B.move;
+    go('mirrors', 2, 0.2);
+    const all = () => en.list.filter((e) => e.type === 'reflection' && !e.gone).length, n = all();
+    en.damage(en.list.find((e) => e.type === 'reflection'), 5, 0, 1, 0, 'sword'); out.mirror = n === 3 && all() === 2;
+    en.damage(B, 0.1, 0, 1, 0, 'sword'); out.found = !all() && B.broken > 0;
+    go('dark', 3, 1); out.dark = G.count.dark > 0 && B.prep > 0;
+    en.spawn = spawn;
+    en.reset();
+    h.hazards.clear();
+    G.count.start();
+    await T.frames(3);
+    return out;
+  });
+  check('the Count: cape, rain, lanes, a thread to cut, mirrors to see through, darkness', Object.values(tricks).every(Boolean), tricks);
+}

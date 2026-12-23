@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stories, roads } from './stories.mjs';
+import { stories, roads, duel } from './stories.mjs';
 import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -654,6 +654,7 @@ async function villagers(browser, url, errors) {
   await startHunt(page);
   await stories(page, check);
   await roads(page, check);
+  await duel(page, check);
   await page.close();
 }
 

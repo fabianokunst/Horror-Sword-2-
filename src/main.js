@@ -25,7 +25,6 @@ import { initAudio, sfx, updateAmbient, setListener, setPaused, toggleMute, isMu
 import { Gamepads } from './gamepad.js';
 import { Settings } from './settings.js';
 import { LockOn } from './lockon.js';
-import { epilogue } from './count.js';
 import { CameraCollider } from './camcollide.js';
 import { IsoView } from './isoview.js';
 import { Interact } from './interact.js';
@@ -316,7 +315,7 @@ function showWin() {
   deadUi.classList.add('hidden');
   touch.show(false);
   document.getElementById('winStats').innerHTML = campaign.victoryReport();
-  document.getElementById('winTales').innerHTML = epilogue(G).map((s) => `<span>${s}</span>`).join('');
+  document.getElementById('winTales').innerHTML = G.count.epilogue().map((s) => `<span>${s}</span>`).join('');
   winBtn.textContent = `${L('CICLO', 'CYCLE')} ${roman(campaign.save.cycle + 1)}`;
   winUi.classList.remove('hidden');
 }
