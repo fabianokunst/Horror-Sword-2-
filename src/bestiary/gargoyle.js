@@ -1,6 +1,6 @@
 // The gargoyle. It sits in stone, where blades only strike sparks, until someone comes near (or hits it). Then it takes
 // to the air and circles out of the sword's reach, and dives on a circle that follows the hunter and holds still an
-// instant before the crash. A dive that finds the hunter carries it straight back up; one that misses leaves its claws
+// instant before the crash. A dive that finds the hunter soon carries it back up; one that misses leaves its claws
 // stuck in the ground: that is the moment to strike. It fights on foot for a while before it can take off again.
 import { registerCreature, centerY } from '../enemies.js';
 import { registerPack } from '../spawner.js';
@@ -167,7 +167,12 @@ function crash(e, en, player, w) {
   dust(en, e, 34, 0.1);
   en.fx.shake += Math.max(0, 0.8 - d * 0.05);
   sfx.blast?.(at);
-  if (en.strike(e, player, d < DIVE.r && level, d < DIVE.r + 1.6 && level) === 'hit') { go(e, 'rise'); sfx.wings?.(e.pos); return; }
+  if (en.strike(e, player, d < DIVE.r && level, d < DIVE.r + 1.6 && level) === 'hit') {
+    // on its feet over its prey for a moment, then up again
+    go(e, 'foot', 1.6);
+    e.cd = Math.max(e.cd || 0, 0.7);
+    return;
+  }
   go(e, 'stuck');
   e.move = { id: 'stuck', t: 0, dur: STUCK, tell: 0 };
   say(e, L('PRESA!', 'STUCK!'), 0xffc080, 0);
