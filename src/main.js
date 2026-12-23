@@ -25,6 +25,7 @@ import { initAudio, sfx, updateAmbient, setListener, setPaused, toggleMute, isMu
 import { Gamepads } from './gamepad.js';
 import { Settings } from './settings.js';
 import { LockOn } from './lockon.js';
+import { epilogue } from './count.js';
 import { CameraCollider } from './camcollide.js';
 import { IsoView } from './isoview.js';
 import { Interact } from './interact.js';
@@ -274,7 +275,7 @@ function openPanel(p) {
 // those systems and what they get to work with (extras.js)
 const G = {
   scene, world, enemies, player, hud, fx, inv, campaign, blade, interact, input, bus, hazards, texts, quests, openPanel, worldMap,
-  spawner: enemies.spawner, calm: false,
+  spawner: enemies.spawner, lock, calm: false,
   get save() { return campaign.save; },
   get night() { return night; },
   get isNight() { return wasNight; },
@@ -301,9 +302,9 @@ function startFinalFight() {
   bloodMoon = true;
   enemies.spawnAt('dracula', world.arena.x, world.arena.z - 14);
   for (const s of [-1, 1]) enemies.spawnAt('bride', world.arena.x + 8 * s, world.arena.z - 8, { arrive: 'sky' });
-  hud.message(L('CONDE DRÁCULA', 'COUNT DRACULA'), L('Bem-vindo ao meu castelo, caçador.', 'Welcome to my castle, hunter.'), 5);
   campaign.onFinalFight();
   sfx.boss();
+  G.count.greet(() => hud.message(L('CONDE DRÁCULA', 'COUNT DRACULA'), L('Bem-vindo ao meu castelo, caçador.', 'Welcome to my castle, hunter.'), 5));
 }
 const winUi = document.getElementById('win');
 const winBtn = document.getElementById('winRetry');
@@ -315,6 +316,7 @@ function showWin() {
   deadUi.classList.add('hidden');
   touch.show(false);
   document.getElementById('winStats').innerHTML = campaign.victoryReport();
+  document.getElementById('winTales').innerHTML = epilogue(G).map((s) => `<span>${s}</span>`).join('');
   winBtn.textContent = `${L('CICLO', 'CYCLE')} ${roman(campaign.save.cycle + 1)}`;
   winUi.classList.remove('hidden');
 }

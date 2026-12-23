@@ -121,7 +121,7 @@ const V_SHIELD = pose({
   'neck.x': 0.45, 'spine.x': 0.25, 'legL.x': 0.2, 'shinL.x': 0.4, 'legR.x': -0.1, 'shinR.x': 0.3, 'footL.x': 0.6, 'footR.x': 0.6,
 });
 
-function vampire(e, a, q, s, dt, time) {
+export function vampire(e, a, q, s, dt, time) {
   const boss = !!e.T.boss, amt = clamp01(s.sp / 5), ph = a.ph, sn = Math.sin(ph);
   const tr = Math.sin(time * 45) * 0.03; // trembling with intent
   if (s.act === 'atk') { sample(V_ATK, s.u, q, 1, a.side < 0); s.flat = 1; return; }

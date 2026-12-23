@@ -21,6 +21,7 @@ import { Story } from './story/index.js';
 import { Pouch } from './pouch.js';
 import { Omens } from './omens.js';
 import { Events } from './events.js';
+import { Count } from './count.js';
 
 export function buildExtras(G) {
   registerBestiary(G);
@@ -32,5 +33,6 @@ export function buildExtras(G) {
   G.pouch = new Pouch(G);
   G.omens = new Omens(G);
   G.events = new Events(G);
-  return [G.weather, G.valley, G.relics, G.crypt, G.story, G.pouch, G.omens, G.events];
+  G.count = new Count(G);
+  return [G.weather, G.valley, G.relics, G.crypt, G.story, G.pouch, G.omens, G.events, G.count];
 }
