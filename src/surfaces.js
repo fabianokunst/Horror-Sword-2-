@@ -9,6 +9,7 @@ export const TILE = 32; // texels on a side
 export const LAYERS = [
   'plain', 'stone', 'ashlar', 'plank', 'timber', 'plaster', 'roof', 'iron', 'marble', 'straw', 'cloth', 'bark', 'window', 'slab',
   'grass', 'dirt', 'cobble', 'rock', 'ash', 'snow', 'mud', 'litter', 'heather', 'needles',
+  'tuft', 'fern', 'bloom', 'reed', 'stalk',
 ];
 export const LAYER = Object.fromEntries(LAYERS.map((k, i) => [k, i]));
 // the kinds of ground, in the order of the terrain's weights (grass is what is left)
@@ -160,6 +161,36 @@ const PAINT = {
     return fy < tip + 1.5 ? v * 1.5 : v;
   },
 };
+
+// what grows in tufts (valley.js): blades from the bottom edge up, each { x, height, lean }, one or two texels wide
+const blades = (n, h0, h1, lean, wide, head) => (x, y, r, n2, c) => {
+  let best = null;
+  for (let i = 0; i < n; i++) {
+    const h = h0 + c(i * 3 + n) * (h1 - h0), k = y / h;
+    if (k > 1) continue;
+    const at = 3 + (i / (n - 1)) * 25 + (c(i * 5 + 1) - 0.5) * 3 + (c(i * 7 + 2) - 0.5) * lean * k * k, d = Math.abs(x - at);
+    if (head && k > 1 - head / h && d < head / 2) return [1.55, 1.55, 1.55];
+    if (d < wide * (1 - k * 0.55)) best = 0.62 + k * 0.6 + (i % 3) * 0.1;
+  }
+  return best == null ? [0, 0, 0, 0] : head ? [best * 0.32, best * 0.5, best * 0.25] : best;
+};
+Object.assign(PAINT, {
+  tuft: blades(13, 13, 31, 16, 1.5),
+  bloom: blades(7, 15, 30, 8, 0.8, 5),
+  reed: blades(8, 20, 31, 7, 1.1),
+  stalk: blades(6, 12, 30, 18, 0.7),
+  // a fern: three arching fronds with their leaflets
+  fern(x, y, r, n, c) {
+    for (const [s, h] of [[-1, 0.9], [1, 0.8], [0.15, 1.15]]) {
+      const t = y / (26 * h), at = 16 + s * 15 * t * t;
+      if (t > 1) continue;
+      const w = (1 - t) * 7 * Math.min(1, t * 4) + 0.8;
+      if (Math.abs(x - at) < 0.8) return 0.7;
+      if (Math.abs(x - at) < w && (y + (Math.abs(x - at) >> 0)) % 3 !== 0) return 0.75 + t * 0.6;
+    }
+    return [0, 0, 0, 0];
+  },
+});
 
 // how far each tile strays from its mean (1: as painted): the ground needs more to read at a grazing angle in the dark
 const CONTRAST = { grass: 1.7, dirt: 2, roof: 1.35, litter: 1.5, ash: 1.6, rock: 1.3, mud: 1.5, heather: 1.4, plank: 1.2 };

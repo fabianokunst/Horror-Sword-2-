@@ -223,6 +223,20 @@ export function glowTexture() {
   return glowTex;
 }
 
+// the halo of a lamp in the mist, in a few rings like everything drawn with too few colors
+let haloTex = null;
+export function haloTexture() {
+  return (haloTex ??= canvasTexture(32, (g, s) => {
+    const img = g.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const d = Math.hypot(x - 15.5, y - 15.5) / 16, v = Math.max(0, 1 - d) ** 3.4;
+      const dith = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]][y & 3][x & 3] / 16;
+      img.data.set([255, 255, 255, (Math.floor(v * 14 + dith) / 14) * 235], (y * s + x) * 4);
+    }
+    g.putImageData(img, 0, 0);
+  }));
+}
+
 const spriteMats = new Map();
 export function glowSprite(color, scale = 2, opacity = 0.8) {
   const key = color + ':' + opacity;

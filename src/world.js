@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise2D } from 'simplex-noise';
-import { lambert, basic, canvasTexture, glowTexture } from './ps1.js';
+import { lambert, basic, canvasTexture, haloTexture } from './ps1.js';
 import { Quads } from './quads.js';
 import { mulberry32 } from './rng.js';
 import * as S from './structures.js';
+import { buildWayside } from './wayside.js';
 import { LimbBatch, deadTree } from './deadtree.js';
 import { L } from './i18n.js';
 import { surfaceTexture, mapPart, GROUNDS, GROUND_LAYERS, LAYER } from './surfaces.js';
@@ -161,11 +162,12 @@ function groundColor(x, z, h, out, w = _w) {
 const G = Object.fromEntries(GROUNDS.map((k, i) => [k, i]));
 const _w = new Float32Array(8), _gc = new THREE.Color();
 
-// what mostly covers the ground at (x, z): 'grass' or one of GROUNDS (valley.js grows its tufts by it)
-export function groundKind(x, z) {
+// what mostly covers the ground at (x, z): 'water', 'grass' or one of GROUNDS (valley.js grows its tufts by it);
+// color, if given, gets the ground's own
+export function groundKind(x, z, color = _gc) {
   const h = heightAt(x, z);
   if (h < WATER + 0.15) return 'water';
-  groundColor(x, z, h, _gc);
+  groundColor(x, z, h, color);
   let best = 'grass', b = 1 - _w.reduce((s, v) => s + v, 0);
   for (let i = 0; i < 8; i++) if (_w[i] > b) { b = _w[i]; best = GROUNDS[i]; }
   return best;
@@ -308,11 +310,13 @@ export class World {
     this.halos = []; // small glows that light nothing (mushrooms)
     this.smokes = []; // where smoke rises and where crows perch (valley.js)
     this.perches = [];
-    this.glows = new Quads({ max: 160, map: glowTexture(), additive: true });
+    this.glows = new Quads({ max: 160, map: haloTexture(), additive: true });
     scene.add(this.glows.mesh);
     this.buildTerrain();
     this.buildSites();
     this.buildVegetation();
+    this.missing = []; // wayside pieces that found no room (none, unless the valley changes)
+    buildWayside(this, heightAt, roadDist);
     this.pool = [];
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const l = new THREE.PointLight(0xffa040, 0, 18, 1.2);
@@ -344,6 +348,7 @@ export class World {
       pos.setY(i, h);
       uv.setXY(i, x / 3, z / 3);
       groundColor(x, z, h, c, w);
+      c.multiplyScalar(1 + nC(x * 0.045, z * 0.045) * 0.16 + nB(x * 0.13, z * 0.13) * 0.12); // light and dark patches
       kinds1.set(w.subarray(0, 4), i * 4);
       kinds2.set(w.subarray(4, 8), i * 4);
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
@@ -608,7 +613,7 @@ export class World {
       const d = Math.hypot(l.x - px, l.z - pz);
       if (d < 75) all.push({ l, d });
       // the halo breathes with the flame
-      if (l.glow && d < 220) G.add(l.x, l.y, l.z, l.glow, l.glow, l.color, 0.75 * flicker(l, time));
+      if (l.glow && d < 220) G.add(l.x, l.y, l.z, l.glow * 1.5, l.glow * 1.5, l.color, 0.8 * flicker(l, time));
       else if (l.halo && d < 220) G.add(l.halo.x, l.halo.y, l.halo.z, l.halo.size, l.halo.size, l.color, 0.75 * flicker(l, time));
     }
     G.end();

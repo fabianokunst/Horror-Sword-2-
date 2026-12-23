@@ -155,6 +155,7 @@ export function camp(s, x, y, z, ry = 0, lit = false) {
   cyl(g, 0, 0.26, 0.75, 5, 0xff7020, 0, 0.45, 0, { glow: 2.6 });
   cyl(g, 0, 0.14, 0.9, 5, 0xffd040, 0, 0.5, 0, { glow: 3, ry: 0.6 });
   s.light(x, y + 1, z, 0xff8030, 2.6, 2.4);
+  s.smoke(x, y + 0.9, z, 0.6);
 }
 // the corner of a house nobody rebuilt
 export function ruin(s, x, y, z, ry = 0) {
