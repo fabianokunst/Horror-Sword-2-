@@ -23,7 +23,7 @@ export const TYPES = {
   // ranged: keeps 8-13 m away, hexes with homing green orbs and flees when the hunter closes in
   witch: { model: () => 'witch', hp: 4, speed: 4.6, dmg: 12, range: 1.4, windup: 0.45, blood: 0x60ff90, souls: 2, ranged: true, burns: true, radius: 0.45 },
   wolf: { model: () => 'wolf', hp: 6, speed: 8, dmg: 16, range: 1.9, windup: 0.32, blood: 0xc01818, souls: 3, leap: true, radius: 0.6, scale: 1.2 },
-  dracula: { model: () => 'dracula', hp: 45, speed: 5.8, dmg: 24, range: 2.6, windup: 0.42, blood: 0xff1030, souls: 15, blink: 3.5, burns: true, boss: true, radius: 0.8, scale: 1.4, name: L('CONDE DRÁCULA', 'COUNT DRACULA') },
+  dracula: { model: () => 'dracula', hp: 62, speed: 5.8, dmg: 24, range: 2.6, windup: 0.42, blood: 0xff1030, souls: 15, blink: 3.5, burns: true, boss: true, radius: 0.8, scale: 1.4, name: L('CONDE DRÁCULA', 'COUNT DRACULA') },
 };
 
 // A creature from another module. T: its line in TYPES, which besides the fields above may have

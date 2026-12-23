@@ -273,7 +273,7 @@ function rage(e, en, player) {
 
 const { voice, noise, osc } = synth;
 registerCreature('boneking', {
-  title: KING, name: KING, model: () => 'boneking', hp: 42, speed: 3.1, dmg: 21, range: 2.8, windup: 0.6, blood: 0xd8ccaa, souls: 24,
+  title: KING, name: KING, model: () => 'boneking', hp: 58, speed: 3.1, dmg: 21, range: 2.8, windup: 0.6, blood: 0xd8ccaa, souls: 24,
   radius: 0.9, scale: 1.6, tough: true, poise: 15, gait: 1.05, loot: 0, think,
   onSpawn(e) {
     Object.assign(e, { stage: 1, next: 1.2, aim: 0, keep: true, listening: 0, speedMul: 1 });

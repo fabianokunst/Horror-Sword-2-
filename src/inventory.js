@@ -223,7 +223,7 @@ export class Inventory {
   loot(e) {
     const drop = (id, dx = 0, life = 90) => this.pickups.spawn(id, e.pos.x + dx, e.pos.z, { life, pop: true });
     if (e.T?.boss) { drop('water', -0.7, Infinity); drop('mixGR', 0.7, Infinity); return; }
-    if (Math.random() > (LOOT[e.type] ?? 0.1)) return;
+    if (Math.random() > (e.T?.loot ?? LOOT[e.type] ?? 0.1)) return;
     const r = Math.random();
     drop(r < 0.42 ? 'herbG' : r < 0.6 ? 'herbR' : r < 0.74 ? 'firepot' : r < 0.86 ? 'salt' : r < 0.94 ? 'water' : 'incense');
   }

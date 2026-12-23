@@ -11,6 +11,8 @@
 //   rest { }              prayed at a shrine                  smash { kind, x, z }  something breakable broke
 //   chest { }             a chest was opened                  encounter { id, ok }  an encounter ended
 //   streak { n, tier }    the kill streak reached a new tier  coffin { c }    a coffin was destroyed
+//   heard { e, x, z }     a listener goes after a noise       escape { e }    a thief got away with the loot
+//   crypt { inside }      into the catacombs, or out of them  cryptking { }   the Bone King sleeps
 export class Bus {
   constructor() { this.map = new Map(); }
 

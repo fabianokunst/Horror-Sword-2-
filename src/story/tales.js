@@ -613,7 +613,7 @@ class Rider extends Tale {
   log() {
     const out = [L('Um cavaleiro sem cabeça passa por Borgo à noite, e Radu jura que o cavalo usa ferraduras feitas por ele, encomendadas há cem anos ao seu bisavô.', 'A headless rider passes through Borgo at night, and Radu swears the horse wears his shoes, ordered a hundred years ago from his great-grandfather.')];
     if (this.d.n >= 1) out.push(L('As marcas vão da ponte para o sul.', 'The marks go south from the bridge.'));
-    if (this.d.s >= 2) out.push(L('Ele cavalga em linha reta. Sair da frente e golpear quando ele passa.', 'He rides in a straight line. Step aside and strike as he goes by.'));
+    if (this.d.s >= 2) out.push(L('Ele investe em linha reta: sair da frente e deixar que ele acerte uma árvore. A lâmina devolve as abóboras. Sem o cavalo, ele continua a pé.', 'He charges in a straight line: step aside and let him hit a tree. The blade sends the pumpkins back. Without the horse, he goes on on foot.'));
     if (this.done) out.push(L('O cavaleiro caiu. O cavalo ficou parado, sem saber para onde ir. Levei uma ferradura.', 'The rider fell. The horse stood still, not knowing where to go. I took a horseshoe.'));
     return out;
   }
@@ -623,7 +623,7 @@ class Rider extends Tale {
     if (this.foe && !this.foe.dying && !G.enemies.list.includes(this.foe)) this.foe = null;
     if (this.d.s !== 2 || this.foe || G.player.dead || !G.isNight || G.enemies.boss || dist(this.prints[2], G.player.pos) > 34) return;
     this.foe = G.campaign.spawnFoe({ type: ['horseman', 'butcher', 'vampire'], name: L('O Cavaleiro sem Cabeça', 'The Headless Horseman'), hp: 1 }, this.prints[2].x, this.prints[2].z - 16, 4);
-    G.hud.message(L('O CAVALEIRO SEM CABEÇA', 'THE HEADLESS HORSEMAN'), L('Saia da frente. Golpeie quando ele passar.', 'Step aside. Strike as he goes by.'), 3.5);
+    G.hud.message(L('O CAVALEIRO SEM CABEÇA', 'THE HEADLESS HORSEMAN'), L('Saia da frente. Deixe que ele encontre uma árvore.', 'Step aside. Let him find a tree.'), 3.5);
     sfx.howl(this.foe.pos);
   }
 
@@ -633,7 +633,7 @@ class Rider extends Tale {
       await t.say(L('Ouvi cascos ontem. Ferro meu, eu conheço o som: três tempos e um arrasto. Só que ferrei esse cavalo no papel. O pedido é do meu bisavô.', 'I heard hooves last night. My iron, I know the sound: three beats and a drag. Except I only shod that horse on paper. The order is from my great-grandfather’s day.'));
       if (await t.ask(L('Abri a porta. O cavaleiro virou para me olhar. Não tinha com quê.', 'I opened the door. The rider turned to look at me. He had nothing to do it with.'), [L('Vou atrás dele.', 'I will go after him.'), L('Tranque a porta e reze.', 'Bolt the door and pray.')])) return t.say(L('Já faço os dois.', 'I already do both.'));
       this.go(1, { n: 0 });
-      await t.say(L('Ele deixa brasa onde pisa, depois da ponte. E escute: cavalo não vira rápido. Deixe passar, bata nas costas.', 'He leaves embers where he treads, past the bridge. And listen: a horse does not turn fast. Let him pass, then hit his back.'));
+      await t.say(L('Ele deixa brasa onde pisa, depois da ponte. E escute: ele investe às cegas, coitado, falta-lhe a cabeça. Fique na frente de uma árvore e saia na hora.', 'He leaves embers where he treads, past the bridge. And listen: he charges blind, poor thing, for want of a head. Stand before a tree and step aside in time.'));
     } }];
     if (this.done) return [{ text: L('Achei a sua ferradura.', 'I found your horseshoe.'), run: (t) => t.say(L('Fique. Meu bisavô nunca recebeu por ela. Considere quitado.', 'Keep it. My great-grandfather was never paid for it. Consider it settled.')) }];
     return [];

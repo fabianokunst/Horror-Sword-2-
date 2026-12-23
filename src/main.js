@@ -731,10 +731,11 @@ function frame() {
       // without pointer lock the browser never reports Esc as a lock change, so pause by key here
       if ((!input.locked && (input.hit('Escape') || input.hit('KeyP'))) || input.hit('GamepadPause')) pause();
       if (input.hit('KeyR')) lock.toggle(player, enemies, camAim);
-      // the sword: at the locked or nearest creature ahead, else where the hunter walks or the camera looks. A click
+      // the sword: at the locked or nearest creature ahead, else at one within arm's reach on any side, else where the
+      // hunter walks or the camera looks. A click
       // strikes; holding the button (or the controller's RB, the touch PESADO) gathers a heavy blow until it is let go
       const aim = (reach = 6, cone = 1.3) => {
-        const t = lock.target || enemies.target(player, camAim, reach, cone);
+        const t = lock.target || enemies.target(player, camAim, reach, cone) || enemies.target(player, camAim, 3, Math.PI);
         return t ? Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z) : Math.hypot(mv.x, mv.z) > 0 ? Math.atan2(mv.x, mv.z) : camAim;
       };
       if (input.hit('Mouse0')) player.tryAttack(aim());
