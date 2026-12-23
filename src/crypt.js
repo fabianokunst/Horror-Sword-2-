@@ -37,7 +37,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // what a hunt remembers of the place
-const blank = (cycle) => ({ cycle, statue: false, oss: false, torches: false, crack: false, queen: false, royal: false, king: false, box: false, urns: [], chests: [], seen: [], read: [] });
+const blank = (cycle) => ({ cycle, statue: false, oss: false, torches: false, crack: false, queen: false, royal: false, king: false, paid: false, box: false, urns: [], chests: [], seen: [], read: [] });
 
 // the rooms one can see into from each one, two doorways away at most
 const NEXT = {};
@@ -308,6 +308,7 @@ export class Crypt {
     this.rocks?.forEach((r) => this.root.remove(r.g));
     this.rocks = [];
     this.later = []; // { t, fn }
+    if (s.king && !s.paid) this.after(1.5, () => this.reward()); // the hunter fell, or the game closed, before the crown was handed over
     this.rockT = 2; this.dripT = 1; this.farT = 6; this.cold = 0;
     this.room = null;
     clearSpikes();
@@ -360,6 +361,7 @@ export class Crypt {
 
   leave() {
     if (this.fight || this.king) { sfx.deny(); return; }
+    for (const l of this.later.splice(0)) l.fn(); // whatever was still to come (a reward) comes now
     sfx.grind?.(this.G.player.pos, 0.8);
     this.travel(() => {
       this.inside = false;
@@ -779,7 +781,7 @@ export class Crypt {
     this.after(0.8, () => sfx.musicBox?.(1.4));
   }
   kingDown(e) {
-    const { hud, bus, campaign, enemies, fx, relics } = this.G;
+    const { hud, enemies, fx } = this.G;
     this.king = null;
     this.st.king = true;
     this.fresh = true;
@@ -790,12 +792,19 @@ export class Crypt {
     this.after(3.4, () => {
       this.gate('boss', false);
       for (const l of this.lights) if (l.royal) l.on = true;
-      relics?.grant?.('coroa');
-      campaign.earn(80);
-      hud.toast(L('✦ 80 almas descansam com você', '✦ 80 souls rest with you'));
-      bus.emit('cryptking', {});
-      this.save(false);
+      this.reward();
     });
+  }
+  // the crown and the souls, once per cycle
+  reward() {
+    if (this.st.paid) return;
+    const { hud, bus, campaign, relics } = this.G;
+    this.st.paid = true;
+    relics?.grant?.('coroa');
+    campaign.earn(80);
+    hud.toast(L('✦ 80 almas descansam com você', '✦ 80 souls rest with you'));
+    bus.emit('cryptking', {});
+    this.save(false);
   }
 
   // ---------------------------------------------------------------- every frame, menus included: only looks
