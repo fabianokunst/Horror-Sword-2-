@@ -27,7 +27,7 @@ export const CHAPTERS = [
       },
       { kind: 'survive', say: [L('AS FOGUEIRAS ARDEM', 'THE BONFIRES BURN'), L('Lute perto do fogo e sobreviva até o amanhecer.', 'Fight by the fire and survive until dawn.')] },
     ],
-    density: 6, night: ['ghoul', 'ghoul', 'ghoul', 'bat'], day: ['ghoul'],
+    density: 6, night: ['ghoul', 'ghoul', 'ghoul', 'bat', 'thief'], day: ['ghoul'],
   },
   {
     title: L('O Cemitério', 'The Cemetery'), intro: L('Três túmulos profanados mantêm os mortos de pé.', 'Three profaned tombs keep the dead on their feet.'),
@@ -43,7 +43,7 @@ export const CHAPTERS = [
         guards: [{ type: 'vampire', n: 2, arrive: 'mist' }, { type: 'ghoul', n: 3, arrive: 'grave' }],
       },
     ],
-    density: 8, night: ['ghoul', 'ghoul', 'vampire', 'vampire', 'bat', 'bat'], day: ['ghoul', 'ghoul'],
+    density: 8, night: ['ghoul', 'ghoul', 'vampire', 'vampire', 'bat', 'bat', 'skeleton', 'skeleton', 'thief'], day: ['ghoul', 'ghoul', 'thief'],
   },
   {
     title: L('Uivos no Moinho', 'Howls at the Mill'), intro: L('Os batedores da matilha vigiam a estrada do moinho.', "The pack's scouts watch the road to the mill."),
@@ -63,7 +63,7 @@ export const CHAPTERS = [
         guards: [{ type: 'wolf', name: L('LOBO ALFA', 'ALPHA WOLF'), hp: 6, scale: 1.5 }, { type: 'wolf', n: 2 }],
       },
     ],
-    density: 10, night: ['wolf', 'wolf', 'ghoul', 'ghoul', 'vampire', 'bat', 'witch'], day: ['ghoul', 'wolf'],
+    density: 10, night: ['wolf', 'wolf', 'ghoul', 'ghoul', 'vampire', 'bat', 'witch', 'scarecrow', 'scarecrow', 'skeleton', 'archer', 'thief'], day: ['ghoul', 'wolf', 'scarecrow'],
   },
   {
     title: L('As Noivas da Abadia', 'The Brides of the Abbey'), intro: L('Três velas negras ardem entre as ruínas, uma por noiva.', 'Three black candles burn among the ruins, one for each bride.'),
@@ -83,7 +83,7 @@ export const CHAPTERS = [
         guards: [{ type: ['wraith', 'bride'], name: L('A ABADESSA', 'THE ABBESS'), hp: 4, scale: 1.25, shade: true, arrive: 'mist' }, { type: 'vampire', n: 2, arrive: 'mist' }],
       },
     ],
-    density: 11, night: ['bride', 'vampire', 'vampire', 'bat', 'bat', 'wolf', 'ghoul', 'witch'], day: ['ghoul', 'wolf'],
+    density: 11, night: ['bride', 'vampire', 'vampire', 'bat', 'bat', 'wolf', 'ghoul', 'witch', 'wraith', 'wraith', 'skeleton', 'archer', 'thief'], day: ['ghoul', 'wolf', 'scarecrow', 'thief'],
   },
   {
     title: L('Lua de Sangue', 'Blood Moon'), intro: L('O selo do castelo bebe de três altares de sangue.', "The castle's seal drinks from three blood altars."),
@@ -99,12 +99,12 @@ export const CHAPTERS = [
         ],
       },
     ],
-    density: 13, night: ['ghoul', 'vampire', 'vampire', 'bat', 'bat', 'wolf', 'wolf', 'bride', 'witch'], day: ['ghoul', 'wolf', 'wolf'],
+    density: 13, night: ['ghoul', 'vampire', 'vampire', 'bat', 'bat', 'wolf', 'wolf', 'bride', 'witch', 'gargoyle', 'gargoyle', 'wraith', 'skeleton', 'archer', 'listener', 'thief'], day: ['ghoul', 'wolf', 'wolf', 'scarecrow', 'gargoyle'],
   },
   {
     title: L('O Conde Drácula', 'Count Dracula'), intro: L('O portão está aberto. Ele espera por você.', 'The gate is open. He is waiting for you.'),
     steps: [{ kind: 'boss' }], bloodMoon: true,
-    density: 9, night: ['vampire', 'vampire', 'bat', 'bat', 'bride', 'witch'], day: ['ghoul', 'wolf'],
+    density: 9, night: ['vampire', 'vampire', 'bat', 'bat', 'bride', 'witch', 'gargoyle', 'wraith', 'listener'], day: ['ghoul', 'wolf', 'gargoyle'],
   },
 ];
 

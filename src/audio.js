@@ -44,6 +44,7 @@ export function initAudio() {
 }
 
 export function setListener(x, z, yaw) { L.x = x; L.z = z; L.yaw = yaw; }
+export const listener = L; // where the hunter listens (and the third-person camera looks) from
 
 // pause menu: everything goes muffled, as if heard through a wall
 export function setPaused(p) {

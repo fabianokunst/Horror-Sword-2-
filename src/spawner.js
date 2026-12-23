@@ -43,6 +43,7 @@ export class Spawner {
     this.wave = [];
     this.waves = 0;
     this.last = '';
+    this.met = {}; // when each of the rare ones (T.rare) last came
     this.pool = null; // the creatures that may come now
     this.quiet = 0; // > 0: an encounter (events.js) or an objective has its own creatures; only stragglers meanwhile
   }
@@ -89,7 +90,12 @@ export class Spawner {
 
   // one straggler (or a couple) from afar; ghouls sometimes come out of the ground close by
   one(pool, px, pz, n = 1) {
-    const en = this.en, type = pool[Math.floor(Math.random() * pool.length)];
+    const en = this.en, now = en.clock;
+    // (the rare ones let the others pass first)
+    pool = pool.filter((t) => !en.TYPES[t].rare || !(now - this.met[t] < en.TYPES[t].rare));
+    if (!pool.length) return;
+    const type = pool[Math.floor(Math.random() * pool.length)];
+    if (en.TYPES[type].rare) { this.met[type] = now; n = 1; }
     if (type === 'bat') n = 3;
     const near = !!en.TYPES[type].digs && Math.random() < 0.45;
     let e = null;
@@ -135,7 +141,7 @@ export class Spawner {
     const at = (d) => [px + Math.sin(a) * d, pz + Math.cos(a) * d];
     if (how === 'grave') return this.place(type, px, pz, 8, 15, this.en.TYPES[type].fly ? 'sky' : 'grave');
     if (how === 'mist') return this.place(type, px, pz, 11, 17, 'mist');
-    if (how === 'sky') return this.place(type, px, pz, 14, 24, this.en.TYPES[type].fly ? 'sky' : null);
+    if (how === 'sky') return this.place(type, px, pz, 14, 24, this.en.TYPES[type].fly || this.en.TYPES[type].wings ? 'sky' : null);
     const [x, z] = at(how === 'flank' ? 32 : 38);
     return this.place(type, x, z, 0, 7, null) || this.en.spawn(type, px, pz);
   }
