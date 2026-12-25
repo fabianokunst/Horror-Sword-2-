@@ -1,0 +1,51 @@
+# Builds the game with Vite and publishes dist/ to GitHub Pages on every push to main.
+# Repo setting required once: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# (With "Deploy from a branch" Pages serves the raw source, which cannot run: no CSS, no three.js.)
+# The smoke test is not run here: it needs a video card to finish in time; run `npm test` before pushing.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    # changes only to these files do not touch the published game
+    paths-ignore:
+      - '.claude/**'
+      - 'README.md'
+      - 'CLAUDE.md'
+      - 'jogar.bat'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deploy at a time; a newer push replaces a deploy still waiting
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
