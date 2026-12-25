@@ -1,21 +1,18 @@
 # Builds the game with Vite and publishes dist/ to GitHub Pages on every push to main.
-# Repo setting required once: Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# (With "Deploy from a branch" Pages serves the raw source, which cannot run: no CSS, no three.js.)
+# Intended repo setting: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# With "Deploy from a branch" GitHub also publishes the raw source on every push ("pages build and
+# deployment"), which cannot run (no CSS, no three.js); the deploy job then waits for it and publishes
+# the built game on top, so the game stays playable in either mode.
 # The smoke test is not run here: it needs a video card to finish in time; run `npm test` before pushing.
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
-    # changes only to these files do not touch the published game
-    paths-ignore:
-      - '.claude/**'
-      - 'README.md'
-      - 'CLAUDE.md'
-      - 'jogar.bat'
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -47,5 +44,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # only matters while the source is still "Deploy from a branch" (see the top); otherwise it finds nothing
+      - name: Wait for GitHub's branch-based Pages build of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 60); do
+            busy=$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length')
+            echo "branch-based Pages builds still running: $busy"
+            [ "$busy" = 0 ] && exit 0
+            sleep 10
+          done
       - id: deployment
         uses: actions/deploy-pages@v4
